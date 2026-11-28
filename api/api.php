@@ -279,7 +279,7 @@ function stripe_api($sk, $method, $path, $form, &$code) {
 }
 function sms_conf($db) { $r = kv_get($db, '__sms'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
 function sms_e164($p) { $d = preg_replace('/\D/', '', (string) $p); if (strlen($d) === 10) { return '+1' . $d; } if (strlen($d) === 11 && $d[0] === '1') { return '+' . $d; } return ''; }
-// ---- automatic order SMS (only to customers who agreed): confirmed → delivery-day morning → driver on the way (with tracking link) → delivered ----
+// ---- automatic order SMS (only to customers who agreed): confirmed → delivery-day morning → delivered → payment received ----
 function sms_tpl($k, $l, $v) {
   $hy = ['c' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Առաքում՝ {d}։ STOP՝ դադարեցնել', 'cp' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Վերցնել՝ {d}։ STOP՝ դադարեցնել', 't' => 'Nectar of Armenia: այսօր կբերենք ձեր պատվերը{eta}', 'w' => 'Nectar of Armenia: վարորդը ճանապարհին է, կհասնի ~30 րոպեում {link}', 'd' => 'Nectar of Armenia: պատվերը առաքված է։ Շնորհակալություն, բարի ախորժակ!', 'p' => 'Nectar of Armenia: վճարումը ստացվել է{amt}։ Շնորհակալություն!'];
   $en = ['c' => 'Nectar of Armenia: order {no} confirmed. Delivery {d}. Reply STOP to opt out.', 'cp' => 'Nectar of Armenia: order {no} confirmed. Pickup {d}. Reply STOP to opt out.', 't' => 'Nectar of Armenia: we deliver your order today{eta}.', 'w' => 'Nectar of Armenia: your driver is on the way, arriving in ~30 min. {link}', 'd' => 'Nectar of Armenia: order {no} delivered. Thank you, enjoy!', 'p' => 'Nectar of Armenia: payment received{amt} for order {no}. Thank you!'];
@@ -320,9 +320,9 @@ function sms_tick($db, $force = false) {
     if ($st === 'delivered') { $dt = strtotime((string) ($r['done_at'] ?? '')); if (!$dt || $dt > time() - 6 * 3600) { $send($id, 'd', sms_tpl('d', $l, ['no' => $o['no']]), $o['ph']); } else { $SENT[$id . '|d'] = ['t' => now_ms(), 'skip' => 1]; } continue; }
     if ($dd !== $today) { continue; }
     $eta = (string) ($r['eta'] ?? '');
-    if (empty($SENT[$id . '|t']) && empty($SENT[$id . '|w']) && $hr >= 8 && $hr < 18 && ($eta !== '' || $hr >= 10)) { $send($id, 't', sms_tpl('t', $l, ['eta' => sms_eta($eta, $l)]), $o['ph']); continue; }
-    if (empty($SENT[$id . '|w']) && !empty($r['tok']) && $st === 'assigned' && $nw < 25) { $nw++; $cc = 0; $tr = json_decode((string) apri_rpc('nofa_track', ['p_token' => $tk['v'], 'p_tok' => (string) $r['tok']], $cc), true);
-      if (is_array($tr) && !empty($tr['planned']) && isset($tr['ahead']) && (int) $tr['ahead'] === 0 && !empty($tr['pos'])) { $send($id, 'w', sms_tpl('w', $l, ['link' => $base . '/Track.html?t=' . $r['tok']]), $o['ph']); } } }
+    if (empty($SENT[$id . '|t']) && $hr >= 8 && $hr < 18 && ($eta !== '' || $hr >= 10)) { $send($id, 't', sms_tpl('t', $l, ['eta' => sms_eta($eta, $l)]), $o['ph']); continue; }
+    // 'driver on the way' SMS removed at Armen's request (2026-11-28)
+  }
   $cut = now_ms() - 60 * 86400000; foreach ($SENT as $k => $v) { if ((int) ($v['t'] ?? 0) < $cut) { unset($SENT[$k]); } }
   kv_put($db, '__sms_sent', json_encode($SENT)); return ['ok' => true, 'orders' => count($O), 'sent' => $sent, 'err' => $errs];
 }
