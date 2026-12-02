@@ -574,6 +574,8 @@ switch ($a) {
     $b = body(); $m = mb_substr(preg_replace('/[^\w .:,=\/\-()|]+/u', '', (string) ($b['m'] ?? '')), 0, 200); if ($m === '') { out(['ok' => true]); }
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__pdbgr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 40) { out(['ok' => true]); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
     $L = json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = date('c') . ' ' . $m; kv_put($db, '__apnsdbg', json_encode(array_slice($L, -30))); out(['ok' => true]);
+  case 'diag_read': // public: only the layout numbers sent with ?diag=1 (no personal data)
+    $L = json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: []; out(['ok' => true, 'web' => array_values(array_filter($L, function ($x) { return strpos((string) $x, ' web ') !== false; }))]);
   case 'apns_cfg': // admin: save the APNs .p8 key (server DB only, never returned)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $p8 = trim((string) ($b['p8'] ?? '')); $kid = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['kid'] ?? '')));
