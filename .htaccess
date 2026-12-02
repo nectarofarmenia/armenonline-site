@@ -64,3 +64,11 @@ ExpiresByType font/woff2 "access plus 1 year"
 ExpiresByType text/css "access plus 1 day"
 ExpiresByType application/javascript "access plus 1 day"
 </IfModule>
+
+# Contact card ("Save our number"): phones open it as a new contact
+AddType "text/vcard; charset=utf-8" .vcf
+<IfModule mod_headers.c>
+<FilesMatch "\.vcf$">
+Header set Content-Disposition "inline; filename=\"Nectar of Armenia.vcf\""
+</FilesMatch>
+</IfModule>
