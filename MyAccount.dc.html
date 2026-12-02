@@ -407,7 +407,7 @@ aside.card3d-dark, .card3d-dark.sum-card { background: linear-gradient(180deg,#3
 @media (max-width:640px){#pgx{bottom:50px!important}.of-tab{font-size:13px;padding:8px 12px 9px;gap:6px}.of-f{display:none}.of-s{display:inline}.of-hd{padding:12px}.of-bd{padding:10px}}
 @media print{.of-tab,.of-ov,.of-pn{display:none}}
 </style>
-<style id="nofa-mobile-fix">@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}html,body{overscroll-behavior-x:none}</style><style id="nofa-hdr-back-mob">@media (max-width:760px){html body.nb-on header .hdr-back,html body header .hdr-back{display:inline-flex !important;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #EBA93A;background:#1D5545;font-size:0 !important;padding:0 !important;color:#F6E3B4 !important;order:-1;text-decoration:none}html body header .hdr-back::before{content:"←";font-size:22px;font-weight:800;line-height:1}}</style></head>
+<style id="nofa-mobile-fix">@media (pointer:coarse){html body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not(#nofa-zz),html body select:not(#nofa-zz),html body textarea:not(#nofa-zz){font-size:16px!important}}html,body{overscroll-behavior-x:none}</style><style id="nofa-hdr-back-mob">@media (max-width:760px){html body.nb-on header .hdr-back,html body header .hdr-back{display:inline-flex !important;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #EBA93A;background:#1D5545;font-size:0 !important;padding:0 !important;color:#F6E3B4 !important;order:-1;text-decoration:none}html body header .hdr-back::before{content:"←";font-size:22px;font-weight:800;line-height:1}}</style></head>
 <body>
 <x-dc>
 <helmet>
@@ -1983,7 +1983,7 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
 (function () {
   /* Quick order on the account home (Armen 2026-12-02): products with − qty + right after sign-in; uses the same cart (noa-cart-v2) as the shop. */
   if (window.__nofaQuick) { return; } window.__nofaQuick = 1;
-  var L = (document.documentElement.lang || "hy").slice(0, 2); try { var ll = JSON.parse(localStorage.getItem("noa-lang") || "null"); if (ll) { L = String(ll).slice(0, 2); } } catch (e) {}
+  var L = (document.documentElement.lang || "hy").slice(0, 2); try { var ll = String(localStorage.getItem("noa-lang") || "").replace(/"/g, ""); if (ll) { L = ll.slice(0, 2); } } catch (e) {}
   var T = ({
     hy: { h: "⚡ Արագ պատվեր", p: "Ընտրեք քանակը և պատվիրեք մեկ քայլով։", soon: "Շուտով", notify: "🔔", go: "Պատվիրել", cart: "Զամբյուղ", items: "հատ", pcs: "հատ", empty: "Ավելացրեք ապրանքներ +-ով", all: "Ամբողջ խանութը →",
       nm: ["Գաթա", "Խաշ", "Խաշի արգանակ", "Խաշի հավաքածու", "Խինկալի", "Պելմենի", "Բլինչիկ", "Միջուկով քուֆթա", "Կիևյան կոտլետ", "Հավի կոտլետ", "Տավարի կոտլետ"] },
