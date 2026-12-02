@@ -407,7 +407,7 @@ aside.card3d-dark, .card3d-dark.sum-card { background: linear-gradient(180deg,#3
 @media (max-width:640px){#pgx{bottom:50px!important}.of-tab{font-size:13px;padding:8px 12px 9px;gap:6px}.of-f{display:none}.of-s{display:inline}.of-hd{padding:12px}.of-bd{padding:10px}}
 @media print{.of-tab,.of-ov,.of-pn{display:none}}
 </style>
-<style id="nofa-mobile-fix">@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}html,body{overscroll-behavior-x:none}</style></head>
+<style id="nofa-mobile-fix">@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}html,body{overscroll-behavior-x:none}</style><style id="nofa-hdr-back-mob">@media (max-width:760px){html body.nb-on header .hdr-back,html body header .hdr-back{display:inline-flex !important;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #EBA93A;background:#1D5545;font-size:0 !important;padding:0 !important;color:#F6E3B4 !important;order:-1;text-decoration:none}html body header .hdr-back::before{content:"←";font-size:22px;font-weight:800;line-height:1}}</style></head>
 <body>
 <x-dc>
 <helmet>
@@ -1749,7 +1749,7 @@ body.nb-on a[href="Account.dc.html#logout"]:not(.nb-i),body.nb-on a[href="Partne
     var s = e.target.closest("[data-sw]");
     if (s) { var o = swEl(); if (o) { e.preventDefault(); o.click(); } }
   });
-  function close() { pan.classList.remove("open"); var b = document.querySelector(".nb-btn"); if (b) { b.setAttribute("aria-expanded", "false"); } }
+  function close() { pan.classList.remove("open"); pan.style.removeProperty("max-height"); var b = document.querySelector(".nb-btn"); if (b) { b.setAttribute("aria-expanded", "false"); } }
   document.addEventListener("click", function (e) { if (!pan.classList.contains("open")) { return; } if (e.target.closest(".nb-pan") || e.target.closest(".nb-btn")) { return; } close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { close(); } });
   function mount() {
@@ -1758,7 +1758,7 @@ body.nb-on a[href="Account.dc.html#logout"]:not(.nb-i),body.nb-on a[href="Partne
     if (!document.querySelector("header .pill-group")) { return; }
     var b = document.createElement("button"); b.type = "button"; b.className = "nb-btn"; b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-    b.onclick = function () { var t = T[L()] || T.hy; b.setAttribute("aria-label", t.menu); if (pan.classList.contains("open")) { close(); return; } render(); var hd = document.querySelector("header"); if (hd) { pan.style.top = Math.round(hd.getBoundingClientRect().bottom + 6) + "px"; } pan.classList.add("open"); b.setAttribute("aria-expanded", "true"); };
+    b.onclick = function () { var t = T[L()] || T.hy; b.setAttribute("aria-label", t.menu); if (pan.classList.contains("open")) { close(); return; } render(); var hd = document.querySelector("header"), tp = hd ? Math.max(0, Math.round(hd.getBoundingClientRect().bottom + 6)) : 72; pan.style.top = tp + "px"; var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight; pan.style.setProperty("max-height", Math.max(240, vh - tp - 44) + "px", "important"); pan.scrollTop = 0; pan.classList.add("open"); setTimeout(function () { pan.scrollTop = 0; }, 40); b.setAttribute("aria-expanded", "true"); };
     b.setAttribute("aria-label", (T[L()] || T.hy).menu);
     box.appendChild(b);
     if (!pan.parentNode) { document.body.appendChild(pan); }
@@ -2043,5 +2043,5 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   setInterval(draw, 4000); mount();
 })();
 </script>
-</body>
+<script id="nofa-hdr-back-js">document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("header .hdr-back");if(!a||window.innerWidth>760){return;}try{var r=document.referrer&&new URL(document.referrer);if(r&&r.host===location.host&&history.length>1){e.preventDefault();history.back();}}catch(x){}},true);</script></body>
 </html>
