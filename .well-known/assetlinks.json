@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nectarofarmenia.app",
+      "sha256_cert_fingerprints": [
+        "E6:61:ED:76:64:5E:AB:DC:94:3A:49:4A:B3:90:FD:A2:E5:23:BC:60:B3:59:C5:DD:64:9E:F3:CA:3F:11:7C:1F",
+        "E1:40:AB:21:C5:4F:91:25:75:69:D5:3B:D3:E0:12:B4:63:43:7F:71:C5:78:37:FF:B7:6B:8D:69:28:26:2D:3E"
+      ]
+    }
+  }
+]
