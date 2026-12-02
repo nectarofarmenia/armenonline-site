@@ -851,10 +851,16 @@ switch ($a) {
     if ($i < 0 || $i > 10) { out(['ok' => false, 'err' => 'item']); } if (!filter_var($em, FILTER_VALIDATE_EMAIL)) { $em = ''; } if (strlen($ph) < 10) { $ph = ''; } if ($em === '' && $ph === '') { out(['ok' => false, 'err' => 'contact']); }
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__ntfr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 20) { out(['ok' => false, 'err' => 'rate'], 429); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
     $R = json_decode((kv_get($db, '__notify') ?: ['v' => '[]'])['v'], true) ?: [];
-    foreach ($R as $r) { if (empty($r['done']) && (int) ($r['i'] ?? -1) === $i && (($em !== '' && ($r['em'] ?? '') === $em) || ($ph !== '' && ($r['ph'] ?? '') === $ph))) { out(['ok' => true, 'dup' => true]); } }
-    $sms = !empty($b['sms']) && $ph !== ''; $R[] = ['i' => $i, 'em' => $em, 'ph' => $ph, 'sms' => $sms, 'l' => ($b['l'] ?? '') === 'hy' ? 'hy' : 'en', 't' => now_ms()];
+    $dup = false; foreach ($R as $r) { if (empty($r['done']) && (int) ($r['i'] ?? -1) === $i && (($em !== '' && ($r['em'] ?? '') === $em) || ($ph !== '' && ($r['ph'] ?? '') === $ph))) { $dup = true; break; } }
+    $sms = !empty($b['sms']) && $ph !== ''; if (!$dup) { $R[] = ['i' => $i, 'em' => $em, 'ph' => $ph, 'sms' => $sms, 'l' => ($b['l'] ?? '') === 'hy' ? 'hy' : 'en', 't' => now_ms()];
     if ($sms) { $p164 = sms_e164($ph); $or = kv_get($db, '__sms_optin'); $ov = $or ? (json_decode($or['v'], true) ?: []) : []; if (empty($ov[$p164]['on'])) { $ov[$p164] = ['on' => false, 'one' => 'notify', 't' => now_ms(), 'src' => 'notify', 'ip' => $ip, 'l' => ($b['l'] ?? '') === 'hy' ? 'hy' : 'en']; kv_put($db, '__sms_optin', json_encode($ov)); } }
-    kv_put($db, '__notify', json_encode(array_slice($R, -2000), JSON_UNESCAPED_UNICODE)); out(['ok' => true]);
+    kv_put($db, '__notify', json_encode(array_slice($R, -2000), JSON_UNESCAPED_UNICODE)); }
+    if ($em !== '') { // confirmation email right away (Armen 2026-12-02): "we got your request, we'll write when it's available"
+      try { $m = mail_cfg($db); if (!empty($m['user'])) { $hy = ($b['l'] ?? '') === 'hy'; $NE = ['Gata', 'Khash', 'Khash Broth', 'Khash Set', 'Khinkali', 'Pelmeni', 'Blinchik', 'Mijukov Kufta', 'Chicken Kiev', 'Chicken Cutlets', 'Beef Cutlets']; $nm = $hy ? pn_names()[$i] : $NE[$i]; $e = null;
+        smtp_send($m, $em, $hy ? ('Ձեր խնդրանքն ընդունված է՝ ' . $nm) : ('We got your request: ' . $nm),
+          mail_tpl($hy ? 'Կտեղեկացնենք' : "We'll let you know", '<p style="font-size:15px;margin:0 0 14px">' . ($hy ? 'Շնորհակալություն։ Ստացանք Ձեր խնդրանքը. հենց <b>' . mail_esc($nm) . '</b>-ը կրկին հասանելի լինի, մենք մեկ անգամ կգրենք Ձեզ' . ($sms ? ' նաև SMS-ով' : '') . '։' : 'Thank you! We got your request. As soon as <b>' . mail_esc($nm) . '</b> is available again, we will write to you once' . ($sms ? ' and send one text' : '') . '.') . '</p><p style="margin:0"><a href="https://nectarofarmenia.com/Main.dc.html#shop" style="display:inline-block;background:#1D5545;color:#F7F3EA;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">' . ($hy ? 'Տեսնել այլ ապրանքներ' : 'See other products') . '</a></p>', $hy ? 'hy' : 'en'), $e); } } catch (Throwable $e) {}
+    }
+    out(['ok' => true]);
   case 'notify_list': // admin: who is waiting for which item
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $R = json_decode((kv_get($db, '__notify') ?: ['v' => '[]'])['v'], true) ?: []; $cnt = array_fill(0, 11, 0); foreach ($R as $r) { if (empty($r['done'])) { $cnt[(int) ($r['i'] ?? 0)]++; } } out(['ok' => true, 'waiting' => $cnt, 'names' => pn_names()]);
