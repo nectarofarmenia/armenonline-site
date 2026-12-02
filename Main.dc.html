@@ -1513,7 +1513,7 @@ return Object.assign(poVals, apVals, { cartTot: "$" + cart.reduce(function (a, q
           next: "Next tip", hide: "Hide", call: "Call Apri" } };
   TIPS.ru = TIPS.en; TIPS.es = TIPS.en;
   function T() { return TIPS[L()] || TIPS.en; }
-  var css = ".ap-dock{position:fixed;left:14px;bottom:0;z-index:9000;font-family:Manrope,'Noto Sans Armenian',system-ui,sans-serif;pointer-events:none}" +
+  var css = ".ap-dock{position:fixed;left:14px;bottom:0;z-index:9000;clip-path:inset(-2000px -400px 0 -400px);font-family:Manrope,'Noto Sans Armenian',system-ui,sans-serif;pointer-events:none}" +
     ".ap-fig{position:relative;width:150px;pointer-events:auto;cursor:pointer;transform:translateY(105%);transition:transform .7s cubic-bezier(.34,1.45,.55,1);filter:drop-shadow(0 10px 14px rgba(0,0,0,.28))}" +
     ".ap-fig img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}.ap-fig .ap-h{position:absolute;left:78.95%;top:49.74%;width:15.64%;transform-origin:25.5% 82.7%}.ap-fig .ap-l{position:absolute;left:71.96%;top:34.7%;width:25.46%;transform-origin:10% 80%}" +
     ".ap-dock.peek .ap-fig{transform:translateY(62%)}.ap-dock.peek .ap-fig:hover{transform:translateY(55%)}.ap-dock.peek .ap-fig{animation:apBob 3.2s ease-in-out infinite}" +
