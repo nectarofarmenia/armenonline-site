@@ -883,7 +883,7 @@ place: function (e) { if (e && e.preventDefault) { e.preventDefault(); } if (!(s
     panel.appendChild(f); }
 
   function mountBell() { var g = document.querySelector('header [aria-label="Language"]'); var host = g ? g.parentElement : null; if (host) { if (bell.parentElement !== host) { host.appendChild(bell); } bell.classList.add("in-h"); } else if (bell.parentElement !== document.body) { document.body.appendChild(bell); bell.classList.remove("in-h"); } }
-  function placePanel() { if (bell.classList.contains("in-h")) { var r = bell.getBoundingClientRect(); panel.style.top = (r.bottom + 10) + "px"; panel.style.bottom = "auto"; panel.style.left = "auto"; panel.style.right = Math.max(12, window.innerWidth - r.right - 8) + "px"; } }
+  function placePanel() { if (bell.classList.contains("in-h")) { var r = bell.getBoundingClientRect(); panel.style.top = (r.bottom + 10) + "px"; panel.style.bottom = "auto"; panel.style.left = "auto"; panel.style.right = Math.max(12, window.innerWidth - r.right - 8) + "px"; panel.style.width = ""; if (window.innerWidth < 600) { panel.style.left = "12px"; panel.style.right = "12px"; panel.style.width = "auto"; } } }
   mountBell(); setInterval(mountBell, 800); window.addEventListener("resize", placePanel);
   bell.addEventListener("click", function () { placePanel(); panel.style.display = panel.style.display === "flex" ? "none" : "flex"; render(); });
   document.addEventListener("click", function (e) { if (panel.style.display === "flex" && !panel.contains(e.target) && e.target !== bell && !bell.contains(e.target)) { panel.style.display = "none"; } });
