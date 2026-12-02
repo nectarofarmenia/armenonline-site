@@ -61,12 +61,33 @@ function apns_send($db, $to, $title, $body, $url = '') {
 }
 // new items in the site notifications list (noa-notify, written by the admin) → iPhone push, once per item
 function apns_from_notify($db) {
-  $c = apns_cfg($db); if (empty($c['p8'])) { return; }
+  $c = apns_cfg($db); $hasA = !empty($c['p8']); if (!$hasA && !wp_subs($db)) { return; }
   $L = json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []; if (!is_array($L)) { return; }
   $S = json_decode((kv_get($db, '__apnssent') ?: ['v' => '{}'])['v'], true) ?: []; $ch = false; $cut = time() - 2 * 86400;
   foreach ($L as $n) { if (!is_array($n)) { continue; } $id = (string) ($n['id'] ?? ''); if ($id === '' || isset($S[$id])) { continue; }
     $S[$id] = time(); $ch = true; $t = strtotime((string) ($n['at'] ?? ($n['t'] ?? ''))) ?: time(); if ($t < $cut) { continue; }
     $title = (string) ($n['title'] ?? ($n['t1'] ?? 'Nectar of Armenia')); $body = (string) ($n['body'] ?? ($n['text'] ?? ($n['msg'] ?? '')));
-    apns_send($db, (string) ($n['to'] ?? 'all'), $title, $body, (string) ($n['url'] ?? '')); }
+    if ($hasA) { apns_send($db, (string) ($n['to'] ?? 'all'), $title, $body, (string) ($n['url'] ?? '')); }
+    wp_send($db, (string) ($n['to'] ?? 'all'), $title, $body, (string) ($n['url'] ?? '')); }
   if ($ch) { if (count($S) > 3000) { $S = array_slice($S, -2000, null, true); } kv_put($db, '__apnssent', json_encode($S)); }
+}
+
+// ---- Customer Web Push (Android app = Trusted Web Activity, and browsers). Empty payload; the service worker asks cpush_latest for the text. ----
+function wp_subs($db) { $r = kv_get($db, '__wpsubs'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
+function wp_qkey($ep) { return '__wpq|' . substr(hash('sha256', (string) $ep), 0, 32); }
+// $to: same keys as apns_send ('all' | 'retail' | 'biz' | 'retail:email' | 'biz:email'); returns number delivered to the push service
+function wp_send($db, $to, $title, $body, $url = '') {
+  $S = wp_subs($db); if (!$S || !function_exists('curl_init')) { return 0; } $v = vapid_keys($db); if (!$v) { return 0; }
+  $keep = []; $n = 0; $drop = false; $item = ['t' => now_ms(), 'title' => mb_substr((string) $title, 0, 120), 'body' => mb_substr((string) $body, 0, 300), 'url' => (string) $url];
+  foreach ($S as $s) {
+    $k = (string) ($s['k'] ?? 'guest'); $ok = $to === 'all' || $k === $to || ($to === 'retail' && ($k === 'guest' || strpos($k, 'retail:') === 0)) || ($to === 'biz' && strpos($k, 'biz:') === 0);
+    $ep = (string) ($s['e'] ?? ''); if (!$ok || !preg_match('#^https://#', $ep)) { $keep[] = $s; continue; }
+    $qk = wp_qkey($ep); $Q = json_decode((kv_get($db, $qk) ?: ['v' => '[]'])['v'], true) ?: []; array_unshift($Q, $item); kv_put($db, $qk, json_encode(array_slice($Q, 0, 6), JSON_UNESCAPED_UNICODE));
+    $p = parse_url($ep); $aud = $p['scheme'] . '://' . $p['host'];
+    $ch = curl_init($ep); curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['TTL: 86400', 'Urgency: high', 'Content-Length: 0', 'Authorization: vapid t=' . vapid_jwt($v, $aud) . ', k=' . $v['pub']]]);
+    curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code === 404 || $code === 410) { $drop = true; kv_put($db, $qk, '[]'); continue; } if ($code >= 200 && $code < 300) { $n++; } $keep[] = $s;
+  }
+  if ($drop) { kv_put($db, '__wpsubs', json_encode($keep)); }
+  return $n;
 }

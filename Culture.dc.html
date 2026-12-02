@@ -1639,6 +1639,29 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   P.checkPermissions().then(function (p) { if (ask || p.receive === "granted") { dbg("perm " + p.receive + " page " + page + " ask " + ask); } if (p.receive === "granted") { P.register(); } else if (ask && p.receive !== "denied") { P.requestPermissions().then(function (r) { dbg("asked " + r.receive); if (r.receive === "granted") { P.register(); } }); } }).catch(function (e) { dbg("permerr " + String(e && e.message || e).slice(0, 120)); });
   setInterval(function () { var t = LG("noa-push-tok"); if (t) { send(t); } }, 15000);
 })();
-</script>
+</script><script id="nofa-web-push">(function () {
+  /* Android app (Trusted Web Activity) + browsers: customer Web Push. Asks only inside the Android app, on the account pages after sign-in; in a browser it only refreshes an existing permission. */
+  if (window.__nofaWP) { return; } window.__nofaWP = 1;
+  var C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) { return; }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { return; }
+  function LG(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  var app = false; try { if (/[?&]source=android-app/.test(location.search) || /^android-app:\/\/com\.nectarofarmenia\.app/.test(document.referrer || "")) { sessionStorage.setItem("nofa-twa", "1"); } app = sessionStorage.getItem("nofa-twa") === "1"; } catch (e) {}
+  function user() { try { var u = JSON.parse(LG("noa-user") || "null"); if (!u || !u.email) { return null; } var em = String(u.email).toLowerCase(), ty = u.type === "biz" ? "biz" : "retail", A = {}; try { A = JSON.parse(LG("noa-accounts") || "{}") || {}; } catch (e) {} var tok = (A[em + "|" + ty] && A[em + "|" + ty].tok) || u.tok || LG("noa-sync-tok|" + em) || ""; return { em: em, type: ty, tok: tok }; } catch (e) { return null; } }
+  function b64(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) { a[i] = r.charCodeAt(i); } return a; }
+  function save(sub) { var u = user() || {}, key = sub.endpoint + "|" + (u.em || "") + "|" + (u.type || ""); if (LG("noa-wp-reg") === key) { return; }
+    fetch("api/api.php?a=cpush_sub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ e: sub.endpoint, em: u.em || "", type: u.type || "", tok: u.tok || "", app: app ? 1 : 0, l: String(LG("noa-lang") || "hy").replace(/"/g, "").slice(0, 2) }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { try { localStorage.setItem("noa-wp-reg", key); } catch (e) {} } }).catch(function () {}); }
+  function go() {
+    navigator.serviceWorker.register("/sw.js").then(function (reg) { return navigator.serviceWorker.ready.then(function () { return reg; }); }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) { if (s) { return s; }
+        return fetch("api/api.php?a=cpush_key").then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.key) { return null; } return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(j.key) }); });
+      });
+    }).then(function (s) { if (s) { save(s); } }).catch(function () {});
+  }
+  var page = location.pathname.split("/").pop() || "", ask = app && !!user() && /^(MyAccount|PartnerAccount)/.test(page);
+  if (Notification.permission === "granted") { go(); }
+  else if (ask && Notification.permission === "default") { setTimeout(function () { try { var p = Notification.requestPermission(function (r) { if (r === "granted") { go(); } }); if (p && p.then) { p.then(function (r) { if (r === "granted") { go(); } }); } } catch (e) {} }, 2500); }
+  setInterval(function () { if (Notification.permission === "granted") { go(); } }, 20000);
+})();</script>
 <script id="nofa-diag">(function(){if(!/[?&]diag=1/.test(location.search)){return;}setTimeout(function(){try{var q=function(s){var e=document.querySelector(s);if(!e){return "-";}var r=e.getBoundingClientRect();return Math.round(r.left)+","+Math.round(r.top)+","+Math.round(r.right)+","+Math.round(r.bottom);};var t=document.createElement("div");t.style.cssText="position:fixed;bottom:0;left:0;width:1px;height:env(safe-area-inset-bottom,0px)";document.body.appendChild(t);var sab=Math.round(t.getBoundingClientRect().height);t.remove();var vv=window.visualViewport;var m="web "+(location.pathname.split("/").pop()||"home")+" iH="+innerHeight+" sH="+screen.height+" vv="+(vv?Math.round(vv.offsetTop)+"/"+Math.round(vv.height):"-")+" sab="+sab+" sy="+Math.round(scrollY)+" dock="+q(".ap-dock")+" fig="+q(".ap-fig")+" pill="+q(".of-tab")+" mu="+q(".nt-mu")+" ua="+(/CriOS/.test(navigator.userAgent)?"chrome":/Safari/.test(navigator.userAgent)?"safari":"other")+" iosv="+((navigator.userAgent.match(/OS (\d+)_/)||[])[1]||"-");fetch("api/api.php?a=push_dbg",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({m:m})});var d=document.createElement("div");d.textContent="✓";d.style.cssText="position:fixed;top:50%;left:50%;z-index:2147483647;background:#1D5545;color:#fff;padding:10px 16px;border-radius:12px;font:700 18px system-ui";document.body.appendChild(d);setTimeout(function(){d.remove();},1500);}catch(e){}},4000);})();</script></body>
 </html>

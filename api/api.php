@@ -570,6 +570,19 @@ switch ($a) {
     $D = array_values(array_filter(apns_devs($db), function ($x) use ($d) { return ($x['d'] ?? '') !== $d; }));
     $D[] = ['d' => $d, 'k' => $key, 't' => now_ms(), 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? 'hy')), 0, 2), 'dev' => !empty($b['dev']) ? 1 : 0];
     if (count($D) > 5000) { $D = array_slice($D, -5000); } kv_put($db, '__apnsdev', json_encode($D)); out(['ok' => true, 'k' => $key === 'guest' ? 'guest' : 'me']);
+  case 'cpush_key': // anyone: VAPID public key for customer Web Push (Android app / browsers)
+    $v = vapid_keys($db); out(['ok' => (bool) $v, 'key' => $v ? $v['pub'] : '']);
+  case 'cpush_sub': // customer device: save its Web Push subscription; tied to the signed-in customer when the account token checks out
+    $b = body(); $ep = (string) ($b['e'] ?? ''); if (strlen($ep) > 600 || !preg_match('#^https://[a-z0-9.-]+/#i', $ep)) { out(['ok' => false, 'err' => 'bad'], 400); }
+    $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__wpsr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 30) { out(['ok' => false, 'err' => 'rate'], 429); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
+    $key = 'guest'; $em = strtolower(trim((string) ($b['em'] ?? ''))); $ty = ($b['type'] ?? '') === 'biz' ? 'biz' : 'retail';
+    if ($em !== '' && cust_rec($db, $em, $ty, $b['tok'] ?? '')) { $key = $ty . ':' . $em; }
+    $S = array_values(array_filter(wp_subs($db), function ($x) use ($ep) { return ($x['e'] ?? '') !== $ep; }));
+    $S[] = ['e' => $ep, 'k' => $key, 't' => now_ms(), 'app' => !empty($b['app']) ? 1 : 0, 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? 'hy')), 0, 2)];
+    if (count($S) > 5000) { $S = array_slice($S, -5000); } kv_put($db, '__wpsubs', json_encode($S)); out(['ok' => true, 'k' => $key === 'guest' ? 'guest' : 'me']);
+  case 'cpush_latest': // service worker: texts waiting for this subscription (the endpoint itself is the secret); cleared after reading
+    $b = body(); $ep = (string) ($b['e'] ?? ''); if ($ep === '') { out(['ok' => true, 'q' => []]); } $qk = wp_qkey($ep);
+    $Q = json_decode((kv_get($db, $qk) ?: ['v' => '[]'])['v'], true) ?: []; if ($Q) { kv_put($db, $qk, '[]'); } out(['ok' => true, 'q' => array_slice($Q, 0, 4)]);
   case 'push_dbg': // app: short diagnostic from the iPhone push setup (no personal data), last 30 kept for the admin
     $b = body(); $m = mb_substr(preg_replace('/[^\w .:,=\/\-()|]+/u', '', (string) ($b['m'] ?? '')), 0, 200); if ($m === '') { out(['ok' => true]); }
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__pdbgr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 40) { out(['ok' => true]); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
@@ -584,12 +597,14 @@ switch ($a) {
     kv_put($db, '__apns', json_encode(['p8' => $p8, 'kid' => $kid, 'team' => '95B4B98K34', 'topic' => 'com.nectarofarmenia.app'])); kv_put($db, '__apnsjwt', '{}'); $S0 = []; foreach ((json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []) as $n0) { if (is_array($n0) && !empty($n0['id'])) { $S0[(string) $n0['id']] = time(); } } kv_put($db, '__apnssent', json_encode($S0)); out(['ok' => true, 'on' => true]);
   case 'apns_info': // admin: is iPhone push set up, how many devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $c = apns_cfg($db); $D = apns_devs($db); $acc = 0; foreach ($D as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $acc++; } }
-    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc, 'dbg' => array_slice(json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: [], -15)]);
+    $W = wp_subs($db); $wa = 0; foreach ($W as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $wa++; } }
+    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc, 'web_devices' => count($W), 'web_signed_in' => $wa, 'dbg' => array_slice(json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: [], -15)]);
   case 'apns_test': // admin: test iPhone push to one customer's devices (or every device)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $n = 0;
-    if ($em === '') { $n = apns_send($db, 'all', '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work'); }
-    else { $n = apns_send($db, 'retail:' . $em, '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work') + apns_send($db, 'biz:' . $em, '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work'); }
-    out(['ok' => true, 'sent' => $n]);
+    $tt = '🔔 Nectar of Armenia'; $tb = 'Ծանուցումները աշխատում են · Notifications work'; $w = 0;
+    if ($em === '') { $n = apns_send($db, 'all', $tt, $tb); $w = wp_send($db, 'all', $tt, $tb); }
+    else { $n = apns_send($db, 'retail:' . $em, $tt, $tb) + apns_send($db, 'biz:' . $em, $tt, $tb); $w = wp_send($db, 'retail:' . $em, $tt, $tb) + wp_send($db, 'biz:' . $em, $tt, $tb); }
+    out(['ok' => true, 'sent' => $n, 'android' => $w]);
   case 'push_test': // admin: send a test notification to all admin devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } push_admin($db, '🔔 Ծանուցումները աշխատում են', 'Nectar of Armenia · ադմին'); out(['ok' => true]);
   case 'apri_ping': // anyone (Chef Apri app after a save): check Chef Apri now; reads with our own token, takes no input
