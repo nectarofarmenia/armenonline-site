@@ -407,7 +407,7 @@ aside.card3d-dark, .card3d-dark.sum-card { background: linear-gradient(180deg,#3
 @media (max-width:640px){#pgx{bottom:50px!important}.of-tab{font-size:13px;padding:8px 12px 9px;gap:6px}.of-f{display:none}.of-s{display:inline}.of-hd{padding:12px}.of-bd{padding:10px}}
 @media print{.of-tab,.of-ov,.of-pn{display:none}}
 </style>
-</head>
+<style id="nofa-mobile-fix">@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}html,body{overscroll-behavior-x:none}</style></head>
 <body>
 <x-dc>
 <helmet>
@@ -1340,9 +1340,9 @@ return Object.assign(plVals, extVals, dzVals, lgVals, chVals, avVals, ivVals, rd
       g.innerHTML = html; h.appendChild(g); }
     function snow() { if (embed) { return; } try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return; } } catch (e) {}
       var c = document.createElement("canvas"); c.className = "nt-snow"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
-      var x = c.getContext("2d"), W = 0, H = 0, dpr = Math.min(2, window.devicePixelRatio || 1), F = [];
+      var x = c.getContext("2d"), W = 0, H = 0, dpr = (window.innerWidth < 760 ? 1 : Math.min(2, window.devicePixelRatio || 1)), F = [], scr = 0;
       function rs() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px"; x.setTransform(dpr, 0, 0, dpr, 0, 0); }
-      rs(); window.addEventListener("resize", rs);
+      rs(); window.addEventListener("resize", function () { if (window.innerWidth !== W || window.innerHeight > H + 100) { rs(); } }); window.addEventListener("scroll", function () { scr = performance.now(); }, { passive: true });
       // soft flake sprite (radial falloff, like a real out-of-focus snowflake)
       var SP = document.createElement("canvas"); SP.width = SP.height = 64; var sx = SP.getContext("2d");
       var g0 = sx.createRadialGradient(33, 35, 0, 33, 35, 32); g0.addColorStop(0, "rgba(70,95,120,.42)"); g0.addColorStop(0.55, "rgba(70,95,120,.22)"); g0.addColorStop(1, "rgba(70,95,120,0)"); sx.fillStyle = g0; sx.fillRect(0, 0, 64, 64);
@@ -1353,10 +1353,10 @@ return Object.assign(plVals, extVals, dzVals, lgVals, chVals, avVals, ivVals, rd
         return { x: Math.random() * (W + 200) - 100, y: top ? -10 - Math.random() * H * 0.3 : Math.random() * H, r: r, L: layer,
           v: (layer === 0 ? 0.28 : layer === 1 ? 0.55 : 0.95) + Math.random() * 0.35, a: layer === 0 ? 0.65 + Math.random() * 0.25 : (layer === 1 ? 0.85 + Math.random() * 0.15 : 0.75 + Math.random() * 0.25),
           ph: Math.random() * 6.283, sw: 0.4 + Math.random() * 1.1, sf: 0.006 + Math.random() * 0.014, dr: (layer + 1) * 0.35 }; }
-      var N = Math.round(Math.min(170, Math.max(75, W * H / 10000))); for (var i = 0; i < N; i++) { F.push(mk(false)); }
+      var N = Math.round(W < 760 ? Math.min(55, Math.max(35, W * H / 6000)) : Math.min(170, Math.max(75, W * H / 10000))); for (var i = 0; i < N; i++) { F.push(mk(false)); }
       var run = true, t0 = performance.now(), last = t0; document.addEventListener("visibilitychange", function () { run = !document.hidden; if (run) { last = performance.now(); requestAnimationFrame(tick); } });
       function wind(t) { return Math.sin(t * 0.00011) * 0.45 + Math.sin(t * 0.00037 + 1.7) * 0.25 + Math.max(0, Math.sin(t * 0.00005)) * Math.sin(t * 0.0013) * 0.35; }
-      function tick(now) { if (!run) { return; } var dt = Math.min(3, (now - last) / 16.67); last = now; x.clearRect(0, 0, W, H); var wd = wind(now - t0);
+      function tick(now) { if (!run) { return; } if (W < 760 && now - scr < 200) { last = now; requestAnimationFrame(tick); return; } var dt = Math.min(3, (now - last) / 16.67); last = now; x.clearRect(0, 0, W, H); var wd = wind(now - t0);
         for (var i = 0; i < F.length; i++) { var f = F[i]; f.ph += f.sf * dt;
           f.y += f.v * dt; f.x += (Math.sin(f.ph) * f.sw * 0.35 + wd * f.dr) * dt;
           if (f.y > H + 12 || f.x < -120 || f.x > W + 120) { var n = mk(true); if (f.x < -120) { n.x = W + 40 * Math.random(); n.y = Math.random() * H * 0.6; } else if (f.x > W + 120) { n.x = -40 * Math.random(); n.y = Math.random() * H * 0.6; } F[i] = n; continue; }
