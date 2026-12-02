@@ -1069,5 +1069,23 @@ var cache=null;try{cache=JSON.parse(sessionStorage.getItem("noa-ads-c")||"null")
 if(cache&&Date.now()-cache.t<600000){CFG=cache.c;start();pageEv();}
 else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){CFG=(j&&j.ok&&j.cfg)||{};try{sessionStorage.setItem("noa-ads-c",JSON.stringify({t:Date.now(),c:CFG}))}catch(e){}start();pageEv();}).catch(function(){});}
 })();</script>
+<script id="nofa-native-push">
+(function () {
+  /* iPhone app push (Capacitor PushNotifications). Only runs inside the Nectar app; asks for permission on the account pages after sign-in. */
+  if (window.__nofaNP) { return; } window.__nofaNP = 1;
+  var C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) { return; }
+  var P = C.Plugins && C.Plugins.PushNotifications; if (!P) { return; }
+  function LG(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function user() { try { var u = JSON.parse(LG("noa-user") || "null"); if (!u || !u.email) { return null; } var em = String(u.email).toLowerCase(), ty = u.type === "biz" ? "biz" : "retail", A = {}; try { A = JSON.parse(LG("noa-accounts") || "{}") || {}; } catch (e) {} var tok = (A[em + "|" + ty] && A[em + "|" + ty].tok) || u.tok || LG("noa-sync-tok|" + em) || ""; return { em: em, type: ty, tok: tok }; } catch (e) { return null; } }
+  function send(t) { var u = user() || {}, key = t + "|" + (u.em || "") + "|" + (u.type || ""); if (LG("noa-push-reg") === key) { return; }
+    fetch("api/api.php?a=push_reg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ d: t, em: u.em || "", type: u.type || "", tok: u.tok || "", l: String(LG("noa-lang") || "hy").replace(/"/g, "").slice(0, 2) }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { try { localStorage.setItem("noa-push-reg", key); } catch (e) {} } }).catch(function () {}); }
+  P.addListener("registration", function (t) { var v = t && t.value; if (v) { try { localStorage.setItem("noa-push-tok", v); } catch (e) {} send(v); } });
+  P.addListener("pushNotificationActionPerformed", function (a) { var d = a && a.notification && a.notification.data; var u = d && (d.url || (d.aps && d.aps.url)); if (u && /^[A-Za-z0-9#?=&._\/-]+$/.test(u)) { location.href = u; } });
+  var page = location.pathname.split("/").pop() || "", ask = !!user() && /^(MyAccount|PartnerAccount)/.test(page);
+  P.checkPermissions().then(function (p) { if (p.receive === "granted") { P.register(); } else if (ask && p.receive !== "denied") { P.requestPermissions().then(function (r) { if (r.receive === "granted") { P.register(); } }); } }).catch(function () {});
+  setInterval(function () { var t = LG("noa-push-tok"); if (t) { send(t); } }, 15000);
+})();
+</script>
 </body>
 </html>

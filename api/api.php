@@ -562,6 +562,28 @@ switch ($a) {
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $b = body(); $ep = (string) ($b['endpoint'] ?? ''); if (!preg_match('#^https://[a-z0-9.-]+/#i', $ep)) { out(['ok' => false, 'err' => 'bad'], 400); }
     $S = json_decode((kv_get($db, '__pushsubs') ?: ['v' => '[]'])['v'], true) ?: []; $S = array_values(array_filter($S, function ($x) use ($ep) { return ($x['endpoint'] ?? '') !== $ep; })); $S[] = ['endpoint' => $ep, 'at' => now_ms(), 'ua' => substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 120)]; kv_put($db, '__pushsubs', json_encode(array_slice($S, -10)));
     out(['ok' => true, 'n' => count($S)]);
+  case 'push_reg': // app (iPhone): register this device's push token; tied to the signed-in customer when the account token checks out
+    $b = body(); $d = strtolower(preg_replace('/[^0-9a-f]/i', '', (string) ($b['d'] ?? ''))); if (strlen($d) < 32 || strlen($d) > 200) { out(['ok' => false, 'err' => 'bad'], 400); }
+    $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__pregr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 30) { out(['ok' => false, 'err' => 'rate'], 429); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
+    $key = 'guest'; $em = strtolower(trim((string) ($b['em'] ?? ''))); $ty = ($b['type'] ?? '') === 'biz' ? 'biz' : 'retail';
+    if ($em !== '' && cust_rec($db, $em, $ty, $b['tok'] ?? '')) { $key = $ty . ':' . $em; }
+    $D = array_values(array_filter(apns_devs($db), function ($x) use ($d) { return ($x['d'] ?? '') !== $d; }));
+    $D[] = ['d' => $d, 'k' => $key, 't' => now_ms(), 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? 'hy')), 0, 2), 'dev' => !empty($b['dev']) ? 1 : 0];
+    if (count($D) > 5000) { $D = array_slice($D, -5000); } kv_put($db, '__apnsdev', json_encode($D)); out(['ok' => true, 'k' => $key === 'guest' ? 'guest' : 'me']);
+  case 'apns_cfg': // admin: save the APNs .p8 key (server DB only, never returned)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $p8 = trim((string) ($b['p8'] ?? '')); $kid = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['kid'] ?? '')));
+    if ($p8 === '' && !empty($b['off'])) { kv_put($db, '__apns', json_encode([])); out(['ok' => true, 'on' => false]); }
+    if (strlen($kid) !== 10 || strpos($p8, 'BEGIN PRIVATE KEY') === false || !openssl_pkey_get_private($p8)) { out(['ok' => false, 'err' => 'bad_key'], 400); }
+    kv_put($db, '__apns', json_encode(['p8' => $p8, 'kid' => $kid, 'team' => '95B4B98K34', 'topic' => 'com.nectarofarmenia.app'])); kv_put($db, '__apnsjwt', '{}'); $S0 = []; foreach ((json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []) as $n0) { if (is_array($n0) && !empty($n0['id'])) { $S0[(string) $n0['id']] = time(); } } kv_put($db, '__apnssent', json_encode($S0)); out(['ok' => true, 'on' => true]);
+  case 'apns_info': // admin: is iPhone push set up, how many devices
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $c = apns_cfg($db); $D = apns_devs($db); $acc = 0; foreach ($D as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $acc++; } }
+    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc]);
+  case 'apns_test': // admin: test iPhone push to one customer's devices (or every device)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $n = 0;
+    if ($em === '') { $n = apns_send($db, 'all', '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work'); }
+    else { $n = apns_send($db, 'retail:' . $em, '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work') + apns_send($db, 'biz:' . $em, '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work'); }
+    out(['ok' => true, 'sent' => $n]);
   case 'push_test': // admin: send a test notification to all admin devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } push_admin($db, '🔔 Ծանուցումները աշխատում են', 'Nectar of Armenia · ադմին'); out(['ok' => true]);
   case 'apri_ping': // anyone (Chef Apri app after a save): check Chef Apri now; reads with our own token, takes no input
@@ -742,6 +764,7 @@ switch ($a) {
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
     if (isset($done['noa-cost-v2']) || isset($done['noa-inv2'])) { try { sms_tick($db, true); } catch (Throwable $e) {} }
     if (isset($done['noa-stock']) || isset($done['noa-soldout'])) { try { notify_tick($db); } catch (Throwable $e) {} }
+    if (isset($done['noa-notify'])) { try { apns_from_notify($db); } catch (Throwable $e) {} }
     foreach (array_keys($done) as $dk) { if ($dk === 'noa-orders' || strpos($dk, 'noa-ws-orders|') === 0) { try { stock_from_site($db); } catch (Throwable $e) {} break; } }
     if (array_intersect(array_keys($done), ['noa-stock', 'noa-stock-pcs', 'noa-cost-v2'])) { try { apri_stock_sync($db); } catch (Throwable $e) {} }
     out(['ok' => true, 't' => $done, 'v' => $merged]);

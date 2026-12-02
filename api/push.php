@@ -28,3 +28,45 @@ function push_admin($db, $title, $body, $url = 'Admin.dc.html') {
     if ($changed) { kv_put($db, '__pushsubs', json_encode($keep)); }
   } catch (Exception $e) {}
 }
+
+// ---- Native iPhone push (APNs) for the Nectar app. The .p8 key is saved by the admin into the server DB (__apns), never in the repo. ----
+function apns_cfg($db) { $r = kv_get($db, '__apns'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
+function apns_jwt($db, $c) {
+  $r = kv_get($db, '__apnsjwt'); $j = $r ? (json_decode($r['v'], true) ?: []) : [];
+  if (!empty($j['jwt']) && ($j['kid'] ?? '') === $c['kid'] && time() - (int) ($j['iat'] ?? 0) < 2400) { return $j['jwt']; }
+  $iat = time(); $h = b64u(json_encode(['alg' => 'ES256', 'kid' => $c['kid']])); $p = b64u(json_encode(['iss' => $c['team'], 'iat' => $iat]));
+  $sig = ''; if (!openssl_sign($h . '.' . $p, $sig, $c['p8'], OPENSSL_ALGO_SHA256)) { return ''; }
+  $jwt = $h . '.' . $p . '.' . b64u(der2raw($sig)); kv_put($db, '__apnsjwt', json_encode(['jwt' => $jwt, 'iat' => $iat, 'kid' => $c['kid']])); return $jwt;
+}
+function apns_devs($db) { $r = kv_get($db, '__apnsdev'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
+// $to: 'all' | 'retail' | 'biz' | 'retail:email' | 'biz:email' ; returns number sent
+function apns_send($db, $to, $title, $body, $url = '') {
+  $c = apns_cfg($db); if (empty($c['p8']) || empty($c['kid']) || !function_exists('curl_init')) { return 0; }
+  $jwt = apns_jwt($db, $c); if ($jwt === '') { return 0; }
+  $D = apns_devs($db); $keep = []; $n = 0; $drop = false;
+  $pay = json_encode(['aps' => ['alert' => ['title' => mb_substr((string) $title, 0, 120), 'body' => mb_substr((string) $body, 0, 300)], 'sound' => 'default'], 'url' => (string) $url], JSON_UNESCAPED_UNICODE);
+  foreach ($D as $d) {
+    $k = (string) ($d['k'] ?? 'guest'); $ok = $to === 'all' || $k === $to || ($to === 'retail' && ($k === 'guest' || strpos($k, 'retail:') === 0)) || ($to === 'biz' && strpos($k, 'biz:') === 0);
+    if (!$ok) { $keep[] = $d; continue; }
+    $host = !empty($d['dev']) ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+    $ch = curl_init($host . '/3/device/' . preg_replace('/[^0-9a-f]/i', '', (string) $d['d']));
+    curl_setopt_array($ch, [CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_2_0, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pay, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10,
+      CURLOPT_HTTPHEADER => ['authorization: bearer ' . $jwt, 'apns-topic: ' . ($c['topic'] ?? 'com.nectarofarmenia.app'), 'apns-push-type: alert', 'apns-priority: 10', 'content-type: application/json']]);
+    $res = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code === 200) { $n++; } elseif ($code === 410 || ($code === 400 && strpos((string) $res, 'BadDeviceToken') !== false)) { $drop = true; continue; }
+    $keep[] = $d;
+  }
+  if ($drop) { kv_put($db, '__apnsdev', json_encode($keep)); }
+  return $n;
+}
+// new items in the site notifications list (noa-notify, written by the admin) → iPhone push, once per item
+function apns_from_notify($db) {
+  $c = apns_cfg($db); if (empty($c['p8'])) { return; }
+  $L = json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []; if (!is_array($L)) { return; }
+  $S = json_decode((kv_get($db, '__apnssent') ?: ['v' => '{}'])['v'], true) ?: []; $ch = false; $cut = time() - 2 * 86400;
+  foreach ($L as $n) { if (!is_array($n)) { continue; } $id = (string) ($n['id'] ?? ''); if ($id === '' || isset($S[$id])) { continue; }
+    $S[$id] = time(); $ch = true; $t = strtotime((string) ($n['at'] ?? ($n['t'] ?? ''))) ?: time(); if ($t < $cut) { continue; }
+    $title = (string) ($n['title'] ?? ($n['t1'] ?? 'Nectar of Armenia')); $body = (string) ($n['body'] ?? ($n['text'] ?? ($n['msg'] ?? '')));
+    apns_send($db, (string) ($n['to'] ?? 'all'), $title, $body, (string) ($n['url'] ?? '')); }
+  if ($ch) { if (count($S) > 3000) { $S = array_slice($S, -2000, null, true); } kv_put($db, '__apnssent', json_encode($S)); }
+}

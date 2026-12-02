@@ -2796,5 +2796,35 @@ function card(){var slot=document.getElementById("set-push-slot");if(!slot)retur
  fill();}
 load();new MutationObserver(function(){card()}).observe(document.documentElement,{childList:true,subtree:true});card();
 })();</script>
+<script id="nofa-apns-admin">
+(function () {
+  /* Admin.dc.html#apns : iPhone push setup (APNs .p8 key goes to the server DB, never shown again) + test */
+  if (window.__nofaApnsAdm) { return; } window.__nofaApnsAdm = 1;
+  var bx = null;
+  function api(a, b) { return fetch("api/api.php?a=" + a, b ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : { credentials: "same-origin" }).then(function (r) { return r.json(); }).catch(function () { return null; }); }
+  function E(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var css = document.createElement("style"); css.textContent = "#apns-ov{position:fixed;inset:0;z-index:2147483600;background:rgba(10,30,24,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 16px;overflow:auto}#apns-bx{width:min(480px,100%);background:#FBF8F1;border-radius:22px;padding:20px;font-family:Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#133B30;box-shadow:0 24px 60px rgba(0,0,0,.35)}#apns-bx h2{margin:0 0 6px;font-size:21px}#apns-bx p{margin:6px 0;color:#4D5A53;font-size:14px}#apns-bx label{display:block;font-weight:800;font-size:13px;margin:12px 0 4px}#apns-bx input{width:100%;box-sizing:border-box;min-height:44px;border-radius:12px;border:1.5px solid #E3D6B5;padding:0 12px;font-size:16px;background:#fff}#apns-bx .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#apns-bx button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #1D5545;background:#1D5545;color:#F7F3EA;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer}#apns-bx button.g{background:#fff;color:#1D5545}#apns-msg{margin-top:10px;font-weight:700;font-size:14px}";
+  document.head.appendChild(css);
+  function draw(info, msg) {
+    if (!bx) { var ov = document.createElement("div"); ov.id = "apns-ov"; ov.innerHTML = '<div id="apns-bx"></div>'; document.body.appendChild(ov); bx = ov.firstChild; ov.addEventListener("click", function (e) { if (e.target === ov) { close(); } }); }
+    var i = info || {};
+    bx.innerHTML = '<h2>📲 iPhone ծանուցումներ</h2><p>Կարգավիճակ՝ <b>' + (i.on ? "✅ միացված (Key ID " + E(i.kid) + ")" : "⛔ դեռ միացված չէ") + '</b> · սարքեր՝ <b>' + (i.devices || 0) + '</b> (հաշվով՝ ' + (i.signed_in || 0) + ')</p>' +
+      '<p>Apple Developer → Keys-ում ստեղծված .p8 ֆայլը ընտրեք այստեղ։ Բանալին պահվում է միայն սերվերում և այլևս ցույց չի տրվում։</p>' +
+      '<label>Key ID (10 նիշ)</label><input id="apns-kid" maxlength="10" autocomplete="off" value="' + E(i.kid || "") + '"><label>.p8 ֆայլ</label><input id="apns-file" type="file" accept=".p8,text/plain">' +
+      '<div class="r"><button type="button" data-a="save">Պահպանել</button><button type="button" class="g" data-a="close">Փակել</button></div>' +
+      '<label>Փորձնական ծանուցում (email, դատարկ՝ բոլոր սարքերին)</label><input id="apns-em" type="email" autocomplete="off" placeholder="name@example.com"><div class="r"><button type="button" class="g" data-a="test">Ուղարկել փորձնական</button></div><div id="apns-msg">' + (msg || "") + '</div>';
+  }
+  function load(msg) { api("apns_info").then(function (j) { draw(j && j.ok ? j : {}, msg || (j && j.ok ? "" : "Մուտք գործեք ադմինով։")); }); }
+  function close() { var ov = document.getElementById("apns-ov"); if (ov) { ov.remove(); } bx = null; if (location.hash === "#apns") { history.replaceState(null, "", location.pathname); } }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("#apns-bx [data-a]"); if (!b) { return; } var a = b.getAttribute("data-a");
+    if (a === "close") { close(); return; }
+    if (a === "save") { var kid = (document.getElementById("apns-kid").value || "").trim(), f = document.getElementById("apns-file").files[0];
+      if (!f) { load("Ընտրեք .p8 ֆայլը։"); return; } var rd = new FileReader(); rd.onload = function () { api("apns_cfg", { kid: kid, p8: String(rd.result || "") }).then(function (j) { load(j && j.ok ? "✅ Պահպանվեց" : "❌ Key ID-ն կամ ֆայլը սխալ է"); }); }; rd.readAsText(f); return; }
+    if (a === "test") { var em = (document.getElementById("apns-em").value || "").trim(); api("apns_test", { em: em }).then(function (j) { load(j && j.ok ? "Ուղարկվեց՝ " + j.sent + " սարքի" : "❌ Չստացվեց"); }); }
+  });
+  function chk() { if (location.hash === "#apns" && !document.getElementById("apns-ov")) { load(); } }
+  window.addEventListener("hashchange", chk); setTimeout(chk, 800);
+})();
+</script>
 </body>
 </html>
