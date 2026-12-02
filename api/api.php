@@ -570,6 +570,10 @@ switch ($a) {
     $D = array_values(array_filter(apns_devs($db), function ($x) use ($d) { return ($x['d'] ?? '') !== $d; }));
     $D[] = ['d' => $d, 'k' => $key, 't' => now_ms(), 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? 'hy')), 0, 2), 'dev' => !empty($b['dev']) ? 1 : 0];
     if (count($D) > 5000) { $D = array_slice($D, -5000); } kv_put($db, '__apnsdev', json_encode($D)); out(['ok' => true, 'k' => $key === 'guest' ? 'guest' : 'me']);
+  case 'push_dbg': // app: short diagnostic from the iPhone push setup (no personal data), last 30 kept for the admin
+    $b = body(); $m = mb_substr(preg_replace('/[^\w .:,=\/\-()|]+/u', '', (string) ($b['m'] ?? '')), 0, 200); if ($m === '') { out(['ok' => true]); }
+    $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__pdbgr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 40) { out(['ok' => true]); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
+    $L = json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = date('c') . ' ' . $m; kv_put($db, '__apnsdbg', json_encode(array_slice($L, -30))); out(['ok' => true]);
   case 'apns_cfg': // admin: save the APNs .p8 key (server DB only, never returned)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $p8 = trim((string) ($b['p8'] ?? '')); $kid = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['kid'] ?? '')));
@@ -578,7 +582,7 @@ switch ($a) {
     kv_put($db, '__apns', json_encode(['p8' => $p8, 'kid' => $kid, 'team' => '95B4B98K34', 'topic' => 'com.nectarofarmenia.app'])); kv_put($db, '__apnsjwt', '{}'); $S0 = []; foreach ((json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []) as $n0) { if (is_array($n0) && !empty($n0['id'])) { $S0[(string) $n0['id']] = time(); } } kv_put($db, '__apnssent', json_encode($S0)); out(['ok' => true, 'on' => true]);
   case 'apns_info': // admin: is iPhone push set up, how many devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $c = apns_cfg($db); $D = apns_devs($db); $acc = 0; foreach ($D as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $acc++; } }
-    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc]);
+    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc, 'dbg' => array_slice(json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: [], -15)]);
   case 'apns_test': // admin: test iPhone push to one customer's devices (or every device)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $n = 0;
     if ($em === '') { $n = apns_send($db, 'all', '🔔 Nectar of Armenia', 'Ծանուցումները աշխատում են · Notifications work'); }
