@@ -1,2 +1,7 @@
 api/config.php
 *.sqlite
+
+# tFPDF font caches (made on the server)
+api/lib/tfpdf/font/unifont/*.dat
+api/lib/tfpdf/font/unifont/*.mtx.php
+api/lib/tfpdf/font/unifont/*.cw127.php

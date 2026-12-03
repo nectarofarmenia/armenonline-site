@@ -439,6 +439,7 @@ function customers(){var C={};var get=function(n,t){if(!n){return null;}var k=ck
   DB.list.forEach(function(v){var x=get(v.c&&v.c.n,v.c&&v.c.t||"w");if(x){if(!x.a){x.a=v.c.a||"";}if(!x.e){x.e=v.c.e||"";}if(!x.p){x.p=v.c.p||"";}}});
   var P=CS.cprof||{};Object.keys(C).forEach(function(k){var p=P[k];if(p){if(p.addr){C[k].a=p.addr;}if(p.phone){C[k].p=p.phone;}if(p.email){C[k].e=p.email;}}});
   return Object.keys(C).map(function(k){return C[k];}).sort(function(a,b){return a.n.localeCompare(b.n);});}
+function invEmOf(k){var cp=(CS.cprof||{})[k]||{};var r=null;Object.keys(ACC).forEach(function(q){var x=ACC[q];if(r||!x||typeof x!=="object"||!(x.type==="biz"||/\|biz$/.test(q))){return;}if(nrm(x.biz)+"|w"===k||(cp.em&&String(x.email||"").toLowerCase()===String(cp.em).toLowerCase())){r=x;}});if(r&&r.invEmail!=null&&(+r.invEmailT||0)>(+cp.invEmailT||0)){return r.invEmail||"";}return cp.invEmail||(r&&!cp.invEmailT?r.invEmail||"":"");}
 function custOf(k){return customers().filter(function(c){return c.k===k;})[0]||null;}
 function fmtNo(n){return ("000"+n).slice(-4);}
 function nextNo(ck){var mx=0;DB.list.forEach(function(v){if(v.ck===ck){var k=parseInt(String(v.no).replace(/\D/g,"").slice(-4),10)||0;if(k>mx){mx=k;}}});return {n:mx+1,no:fmtNo(mx+1)};}
@@ -487,6 +488,7 @@ function cards(C,S){if(!C.length){return '<p class="mut">Չկան։</p>';}return
 function viewCustOne(){var c=custOf(V.ck)||{k:V.ck,n:V.ck.split("|")[0],t:V.ck.slice(-1),a:"",p:"",e:""};var L=sorted(DB.list.filter(function(v){return v.ck===V.ck;}));var x=custStats()[V.ck]||{n:0,billed:0,bal:0,over:0};
   var h='<div class="card"><div class="row"><div class="rowl"><button type="button" class="btn s" data-tab="cust">← Բոլոր հաճախորդները</button><h2 style="margin-left:6px">'+(c.t==="w"?"🏪 ":"👤 ")+esc(c.n)+'</h2></div><div class="rowl"><button type="button" class="btn" data-prof="'+esc(c.k)+'">Հաճախորդի էջը</button><button type="button" class="btn y" data-a="newfor" data-ck="'+esc(c.k)+'">➕ Նոր հաշիվ '+esc(c.n)+'-ի համար</button></div></div>';
   h+='<p class="sub">'+[c.p&&"📞 "+esc(c.p),c.e&&"✉ "+esc(c.e),c.a&&"📍 "+esc(c.a)].filter(Boolean).join(" · ")+'</p>';
+  if(c.t==="w"){var ie=invEmOf(c.k);h+='<p class="sub">🧾 Հաշիվների email (նոր հաշիվը PDF-ով ավտոմատ գնում է)՝ '+(ie?'<b>'+esc(ie)+'</b>':'<i>նշված չէ</i>')+' · <button type="button" class="btn s" data-prof="'+esc(c.k)+'">'+(ie?'Փոխել':'Ավելացնել')+'</button></p>';}
   h+='<div class="kp"><div class="k"><span>Հաշիվներ</span><b>'+x.n+'</b></div><div class="k"><span>Ընդամենը հաշվարկված</span><b>'+m(x.billed)+'</b></div><div class="k'+(x.bal>0.005?' red':'')+'"><span>Պարտք</span><b>'+m(x.bal)+'</b></div><div class="k"><span>Ժամկետանց</span><b>'+x.over+'</b></div></div>';
   return h+invRows(L,false)+'</div>';}
 
