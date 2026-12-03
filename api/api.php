@@ -363,6 +363,8 @@ function inv_mail_tick($db, $max = 4) {
     if (!is_array($v) || empty($v['id'])) { continue; } $id = (string) $v['id']; $st = (string) ($v['st'] ?? ''); $x = $S['s'][$id] ?? null;
     if ($x && (!empty($x['ok']) || !empty($x['old']) || !empty($x['skip']) || (int) ($x['try'] ?? 0) >= 3)) { continue; }
     if ($st === 'draft') { continue; } // not finished yet: it goes when the admin saves it as sent
+    $sd = (new DateTime('@' . intdiv((int) ($S['since'] ?? 0), 1000)))->setTimezone(new DateTimeZone('America/Los_Angeles'))->format('Y-m-d');
+    $cr = strtotime((string) ($v['created'] ?? '')); if ((string) ($v['d'] ?? '') < $sd || ($cr && $cr * 1000 < (int) ($S['since'] ?? 0) - 86400000)) { $S['s'][$id] = ['old' => 1]; $ch = true; continue; } // made before this feature: never mailed
     $ck = (string) ($v['ck'] ?? ''); $w = substr($ck, -2) === '|w' || (($v['c']['t'] ?? '') === 'w');
     if ($st === 'void' || !$w) { $S['s'][$id] = ['skip' => $st === 'void' ? 'void' : 'retail', 't' => now_ms()]; $ch = true; continue; }
     $to = inv_email_for($ck, $C, $A);
