@@ -388,6 +388,84 @@ function inv_mail_tick($db, $max = 4) {
   if ($ch) { kv_put($db, '__invmail', json_encode($S, JSON_UNESCAPED_UNICODE)); }
   return ['sent' => $sent];
 }
+// ---- Wholesale sales reports by email (monthly on the 1st, yearly on Jan 1), switched on by the store in Statistics ----
+// The store page uploads its price list + its own shelf prices (cfg); the orders come from the server copy (noa-ws-orders|email), so the report is current.
+function strep_ms($v) { if (is_numeric($v)) { return (float) $v; } $v = (string) $v; if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) { $v .= 'T00:00:00Z'; } $t = strtotime($v); return $t ? $t * 1000.0 : 0; } // same as JS new Date(): a bare date is UTC
+function strep_calc($cfg, $orders, $y, $m) { // $m: 0..11 or null for the whole year
+  $idx = (array) ($cfg['idx'] ?? []); $N = count($idx); $R = [];
+  for ($k = 0; $k < $N; $k++) { $R[$k] = ['k' => $k, 'n' => (string) ($cfg['names'][$k] ?? ''), 'sz' => (string) ($cfg['sizes'][$k] ?? ''), 'pk' => 0.0, 'pc' => 0.0, 'cost' => 0.0]; }
+  $tz = new DateTimeZone('America/Los_Angeles');
+  foreach ((array) $orders as $o) { if (!is_array($o)) { continue; }
+    $ap = (string) ($o['ap'] ?? ''); if (!empty($o['await']) || in_array($ap, ['cancelled', 'rejected', 'pending', 'proposed'], true)) { continue; }
+    $ms = strep_ms($o['date'] ?? ''); if (!$ms) { continue; } $d = (new DateTime('@' . (int) floor($ms / 1000)))->setTimezone($tz);
+    if ((int) $d->format('Y') !== (int) $y || ($m !== null && (int) $d->format('n') - 1 !== (int) $m)) { continue; }
+    $pack = (string) ($o['pack'] ?? 'pk');
+    foreach ((array) ($o['items'] ?? []) as $it) { if (!is_array($it)) { continue; } $k = array_search($it[0] ?? null, $idx, false); $q = (float) ($it[1] ?? 0); if ($k === false || !$q) { continue; }
+      if ($pack === 'pcs') { $R[$k]['pc'] += $q; $R[$k]['cost'] += $q * (float) ($cfg['WB'][$k] ?? 0); }
+      elseif ($pack === 'bulk') { $R[$k]['pk'] += $q; $R[$k]['cost'] += $q * (float) (($cfg['WBP'][$k] ?? 0) ?: ($cfg['WP'][$k] ?? 0)); }
+      else { $R[$k]['pk'] += $q; $R[$k]['cost'] += $q * (float) ($cfg['WP'][$k] ?? 0); } } }
+  $T = ['cost' => 0.0, 'rev' => 0.0, 'prof' => 0.0, 'priced' => true, 'units' => 0.0]; $out = []; $sp = (array) ($cfg['sp'] ?? []);
+  foreach ($R as $r) { if (!$r['pk'] && !$r['pc']) { continue; } $sPk = (float) ($sp[$r['k'] . '|pk'] ?? 0); $sPc = (float) ($sp[$r['k'] . '|pc'] ?? 0);
+    $r['rev'] = $r['pk'] * $sPk + $r['pc'] * $sPc; $r['priced'] = (!$r['pk'] || $sPk > 0) && (!$r['pc'] || $sPc > 0); $r['prof'] = $r['priced'] ? $r['rev'] - $r['cost'] : null;
+    $T['cost'] += $r['cost']; $T['units'] += $r['pk'] + $r['pc']; if ($r['priced']) { $T['rev'] += $r['rev']; $T['prof'] += $r['prof']; } else { $T['priced'] = false; } $out[] = $r; }
+  return ['rows' => $out, 'tot' => $T];
+}
+function strep_L($lg) {
+  $L = [
+    'hy' => ['mh' => 'Ամսական հաշվետվություն', 'yh' => 'Տարեկան հաշվետվություն', 'ytd' => 'Տարվա սկզբից', 'hi' => 'Բարև Ձեզ', 'intro' => 'Ահա Nectar of Armenia-ի ապրանքների ձեր գնումների և վաճառքների ամփոփումը՝', 'cost' => 'Գնումներ', 'rev' => 'Վաճառք', 'prof' => 'Ձեր օգուտը', 'marg' => 'Մարժա', 'units' => 'Միավոր', 'prod' => 'Ապրանք', 'qty' => 'Քանակ', 'prevM' => 'համեմատած նախորդ ամսվա հետ', 'prevY' => 'համեմատած նախորդ տարվա հետ', 'pk' => 'տուփ', 'pc' => 'հատ', 'none' => 'Այս ժամանակահատվածում գնումներ չկան։', 'star' => '* Վաճառքը և օգուտը հաշվված են միայն այն ապրանքների համար, որոնց վաճառքի գինը լրացրել եք «Ստատիստիկա» բաժնում։', 'open' => 'Բացել ստատիստիկան', 'off' => 'Այս նամակները կարող եք անջատել ձեր էջում՝ «Ստատիստիկա» բաժնում։', 'tot' => 'Ընդամենը', 'csv' => 'Կցված է նաև CSV ֆայլ (բացվում է Excel-ով)։', 'months' => ['Հունվար', 'Փետրվար', 'Մարտ', 'Ապրիլ', 'Մայիս', 'Հունիս', 'Հուլիս', 'Օգոստոս', 'Սեպտեմբեր', 'Հոկտեմբեր', 'Նոյեմբեր', 'Դեկտեմբեր']],
+    'en' => ['mh' => 'Monthly report', 'yh' => 'Yearly report', 'ytd' => 'Year to date', 'hi' => 'Hello', 'intro' => 'Here is the summary of what you bought from Nectar of Armenia and sold:', 'cost' => 'Purchases', 'rev' => 'Sales', 'prof' => 'Your profit', 'marg' => 'Margin', 'units' => 'Units', 'prod' => 'Product', 'qty' => 'Quantity', 'prevM' => 'compared with the previous month', 'prevY' => 'compared with the previous year', 'pk' => 'pk', 'pc' => 'pc', 'none' => 'No purchases in this period.', 'star' => '* Sales and profit count only the products whose shelf price you entered in Statistics.', 'open' => 'Open Statistics', 'off' => 'You can switch these emails off on your page, in Statistics.', 'tot' => 'Total', 'csv' => 'A CSV file is attached too (opens in Excel).', 'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']],
+    'ru' => ['mh' => 'Ежемесячный отчёт', 'yh' => 'Годовой отчёт', 'ytd' => 'С начала года', 'hi' => 'Здравствуйте', 'intro' => 'Сводка ваших закупок у Nectar of Armenia и продаж:', 'cost' => 'Закупки', 'rev' => 'Продажи', 'prof' => 'Ваша прибыль', 'marg' => 'Маржа', 'units' => 'Единиц', 'prod' => 'Товар', 'qty' => 'Количество', 'prevM' => 'по сравнению с прошлым месяцем', 'prevY' => 'по сравнению с прошлым годом', 'pk' => 'уп.', 'pc' => 'шт.', 'none' => 'За этот период закупок нет.', 'star' => '* Продажи и прибыль считаются только для товаров, у которых вы указали цену продажи в «Статистике».', 'open' => 'Открыть статистику', 'off' => 'Эти письма можно отключить на вашей странице, в «Статистике».', 'tot' => 'Итого', 'csv' => 'Также приложен CSV-файл (открывается в Excel).', 'months' => ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']],
+    'es' => ['mh' => 'Reporte mensual', 'yh' => 'Reporte anual', 'ytd' => 'En lo que va del año', 'hi' => 'Hola', 'intro' => 'Este es el resumen de lo que compró a Nectar of Armenia y vendió:', 'cost' => 'Compras', 'rev' => 'Ventas', 'prof' => 'Su ganancia', 'marg' => 'Margen', 'units' => 'Unidades', 'prod' => 'Producto', 'qty' => 'Cantidad', 'prevM' => 'comparado con el mes anterior', 'prevY' => 'comparado con el año anterior', 'pk' => 'paq.', 'pc' => 'pz.', 'none' => 'No hubo compras en este periodo.', 'star' => '* Ventas y ganancia solo cuentan los productos con su precio de venta en Estadísticas.', 'open' => 'Abrir Estadísticas', 'off' => 'Puede desactivar estos emails en su página, en Estadísticas.', 'tot' => 'Total', 'csv' => 'También va adjunto un archivo CSV (se abre en Excel).', 'months' => ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']],
+  ]; return $L[$lg] ?? $L['en'];
+}
+function strep_send($db, $em, $R, $kind, $y, $m, $ytd = false) { // $kind 'm' | 'y'
+  $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $acc = is_array($A[$em . '|biz'] ?? null) ? $A[$em . '|biz'] : [];
+  $to = strtolower(trim((string) (($R['to'] ?? '') ?: (($acc['invEmail'] ?? '') ?: $em)))); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { return [false, 'to']; }
+  $m0 = mail_cfg($db); if (empty($m0['user'])) { return [false, 'no_mail']; }
+  $cfg = (array) ($R['cfg'] ?? []); if (empty($cfg['idx'])) { return [false, 'no_cfg']; }
+  $lg = in_array($cfg['lang'] ?? '', ['hy', 'en', 'ru', 'es'], true) ? $cfg['lang'] : 'en'; $L = strep_L($lg);
+  $orders = json_decode((kv_get($db, 'noa-ws-orders|' . $em) ?: ['v' => '[]'])['v'], true) ?: [];
+  $C = strep_calc($cfg, $orders, $y, $kind === 'm' ? $m : null);
+  if ($kind === 'm') { $py = $m === 0 ? $y - 1 : $y; $pm = $m === 0 ? 11 : $m - 1; $P = strep_calc($cfg, $orders, $py, $pm); $per = $L['months'][$m] . ' ' . $y; $pvL = $L['prevM']; }
+  else { $P = strep_calc($cfg, $orders, $y - 1, null); $per = (string) $y . ($ytd ? ' · ' . $L['ytd'] : ''); $pvL = $L['prevY']; }
+  $T = $C['tot']; $Q = $P['tot']; $mo = function ($v) { return ($v < 0 ? '−$' : '$') . number_format(abs((float) $v), 2); };
+  $ch = function ($a, $b) { if (!$b) { return $a ? '—' : '0%'; } $v = (int) round(($a - $b) / abs($b) * 100); return ($v > 0 ? '+' : '') . $v . '%'; };
+  $biz = (string) ($acc['biz'] ?? ''); $title = ($kind === 'm' ? $L['mh'] : $L['yh']) . ' · ' . $per;
+  $td = 'padding:8px 10px;border-bottom:1px solid #EEE6D2;font-size:14px'; $th = 'padding:8px 10px;background:#1D5545;color:#fff;font-size:12.5px;text-align:left';
+  $kp = function ($lab, $v, $pv, $hl = false) use ($mo, $ch, $L) { return '<td style="padding:10px 12px;border-radius:12px;background:' . ($hl ? '#E7F2EC' : '#FBF5E6') . ';vertical-align:top"><div style="font-size:12px;color:#6B756F">' . $lab . '</div><div style="font-size:19px;font-weight:700;color:#1D5545">' . $mo($v) . '</div><div style="font-size:12px;color:#6B756F">' . $ch($v, $pv) . '</div></td>'; };
+  $h = '<p style="margin:0 0 10px">' . $L['hi'] . ($biz !== '' ? ', ' . mail_esc($biz) : '') . '։</p><p style="margin:0 0 14px">' . $L['intro'] . ' <b>' . mail_esc($per) . '</b>.</p>';
+  if ($lg !== 'hy') { $h = str_replace('։</p>', ',</p>', $h); }
+  if (!$C['rows']) { $h .= '<p style="margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#FBF5E6">' . $L['none'] . '</p>'; }
+  else {
+    $marg = $T['rev'] > 0 ? round($T['prof'] / $T['rev'] * 100) . '%' : '—';
+    $h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin:0 0 6px"><tr>' . $kp($L['cost'], $T['cost'], $Q['cost']) . $kp($L['rev'] . ($T['priced'] ? '' : '*'), $T['rev'], $Q['rev']) . $kp($L['prof'], $T['prof'], $Q['prof'], true) . '</tr></table>';
+    $h .= '<p style="margin:0 0 14px;font-size:13px;color:#6B756F">' . $L['marg'] . ': <b>' . $marg . '</b> · ' . $L['units'] . ': <b>' . (float) $T['units'] . '</b> · % — ' . $pvL . '</p>';
+    $h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px"><tr><th style="' . $th . '">' . $L['prod'] . '</th><th style="' . $th . '">' . $L['qty'] . '</th><th style="' . $th . ';text-align:right">' . $L['cost'] . '</th><th style="' . $th . ';text-align:right">' . $L['rev'] . '</th><th style="' . $th . ';text-align:right">' . $L['prof'] . '</th></tr>';
+    foreach ($C['rows'] as $r) { $q = []; if ($r['pk']) { $q[] = (float) $r['pk'] . ' ' . $L['pk']; } if ($r['pc']) { $q[] = (float) $r['pc'] . ' ' . $L['pc']; }
+      $h .= '<tr><td style="' . $td . '"><b>' . mail_esc($r['n']) . '</b></td><td style="' . $td . '">' . implode('<br>', $q) . '</td><td style="' . $td . ';text-align:right">' . $mo($r['cost']) . '</td><td style="' . $td . ';text-align:right">' . ($r['priced'] ? $mo($r['rev']) : '—') . '</td><td style="' . $td . ';text-align:right;color:' . (($r['prof'] ?? 0) >= 0 ? '#2F7A55' : '#B23A2E') . '">' . ($r['prof'] === null ? '—' : $mo($r['prof'])) . '</td></tr>'; }
+    $h .= '<tr><td style="' . $td . ';font-weight:700" colspan="2">' . $L['tot'] . '</td><td style="' . $td . ';text-align:right;font-weight:700">' . $mo($T['cost']) . '</td><td style="' . $td . ';text-align:right;font-weight:700">' . $mo($T['rev']) . '</td><td style="' . $td . ';text-align:right;font-weight:700">' . $mo($T['prof']) . '</td></tr></table>';
+    if (!$T['priced']) { $h .= '<p style="margin:0 0 10px;font-size:12.5px;color:#6B756F">' . $L['star'] . '</p>'; }
+    $h .= '<p style="margin:0 0 10px;font-size:12.5px;color:#6B756F">' . $L['csv'] . '</p>';
+  }
+  $h .= '<p style="margin:14px 0 8px"><a href="https://nectarofarmenia.com/PartnerAccount.dc.html#stats" style="display:inline-block;background:#1D5545;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:12px">📈 ' . $L['open'] . '</a></p><p style="margin:0;font-size:12.5px;color:#6B756F">' . $L['off'] . '</p>';
+  $att = [];
+  if ($C['rows']) { $f = fopen('php://temp', 'r+'); fwrite($f, "\xEF\xBB\xBF"); fputcsv($f, [$L['prod'], $L['pk'], $L['pc'], $L['cost'], $L['rev'], $L['prof']], ',', '"', '');
+    foreach ($C['rows'] as $r) { fputcsv($f, [$r['n'], (float) $r['pk'], (float) $r['pc'], round($r['cost'], 2), $r['priced'] ? round($r['rev'], 2) : '', $r['prof'] === null ? '' : round($r['prof'], 2)], ',', '"', ''); }
+    fputcsv($f, [$L['tot'], '', '', round($T['cost'], 2), round($T['rev'], 2), round($T['prof'], 2)], ',', '"', ''); rewind($f); $csv = stream_get_contents($f); fclose($f);
+    $att[] = ['name' => 'Nectar-report-' . ($kind === 'm' ? sprintf('%d-%02d', $y, $m + 1) : $y) . '.csv', 'type' => 'text/csv; charset=UTF-8', 'data' => $csv]; }
+  $e = null; $ok = smtp_send($m0, $to, '📈 ' . $title . ' — Nectar of Armenia', mail_tpl($title, $h, $lg === 'hy' ? 'hy' : 'en'), $e, $att);
+  return [$ok, $ok ? $to : (string) $e];
+}
+function strep_tick($db) { // after 8:00 LA on the 1st: last month's report; on Jan 1 also last year's
+  $now = new DateTime('now', new DateTimeZone('America/Los_Angeles')); if ((int) $now->format('j') !== 1 || (int) $now->format('G') < 8) { return ['skip' => 'day']; }
+  $pv = (clone $now)->modify('first day of last month'); $pY = (int) $pv->format('Y'); $pM = (int) $pv->format('n') - 1; $ym = $pv->format('Y-m');
+  $rows = $db->query("SELECT k, v FROM nofa_kv WHERE k LIKE '__strep|%'")->fetchAll(PDO::FETCH_ASSOC); $n = 0; $sent = [];
+  foreach ($rows as $row) { if ($n >= 15) { break; } $R = json_decode($row['v'], true); if (!is_array($R)) { continue; } $em = substr($row['k'], 8); $ch = false;
+    if (!empty($R['on']['m']) && ($R['lastM'] ?? '') !== $ym) { $r = strep_send($db, $em, $R, 'm', $pY, $pM); $R['lastM'] = $ym; $R['logM'] = [gmdate('c'), $r[0], $r[1]]; $ch = true; $n++; if ($r[0]) { $sent[] = $em . ' m'; } }
+    if (!empty($R['on']['y']) && (int) $now->format('n') === 1 && (int) ($R['lastY'] ?? 0) !== $pY) { $r = strep_send($db, $em, $R, 'y', $pY, null); $R['lastY'] = $pY; $R['logY'] = [gmdate('c'), $r[0], $r[1]]; $ch = true; $n++; if ($r[0]) { $sent[] = $em . ' y'; } }
+    if ($ch) { kv_put($db, $row['k'], json_encode($R, JSON_UNESCAPED_UNICODE)); } }
+  return ['sent' => $sent];
+}
 // ---- "Notify me" for items that are coming soon: one email/SMS when packs appear on the site ----
 function notify_tick($db) {
   $R = json_decode((kv_get($db, '__notify') ?: ['v' => '[]'])['v'], true) ?: []; if (!$R) { return ['n' => 0]; }
@@ -982,6 +1060,7 @@ switch ($a) {
   case 'sms_tick': // public & idempotent: send any order SMS that is due (Hostinger cron calls this every 5 minutes); rate limited to once a minute
     $nt = ['n' => 0]; try { $nt = notify_tick($db); } catch (Throwable $e) {}
     $im = []; try { $im = inv_mail_tick($db); } catch (Throwable $e) {}
+    try { strep_tick($db); } catch (Throwable $e) {}
     out(sms_tick($db) + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im]);
   case 'sms_auto': // admin: turn automatic order SMS on/off, see the last messages
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
@@ -1210,6 +1289,23 @@ switch ($a) {
     if (!isset($D[$id]) || $x < time() || !hash_equals(hash_hmac('sha256', $id . '|' . $x, doc_secret($db)), $sg) || !is_file($D[$id]['f'])) { out(['ok' => false, 'err' => 'expired'], 403); }
     header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="' . basename($D[$id]['f']) . '"'); header('Cache-Control: private, no-store'); header('X-Robots-Tag: noindex');
     readfile($D[$id]['f']); exit;
+  case 'strep': // wholesale store: email sales reports on/off (+ its price list for the report), or send one now; verified by email + token
+    $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $cr = cust_rec($db, $em, 'biz', (string) ($b['tok'] ?? '')); if (!$cr) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $kk = '__strep|' . $em; $R = json_decode((kv_get($db, $kk) ?: ['v' => '{}'])['v'], true) ?: []; $ch = false;
+    if (isset($b['on']) && is_array($b['on'])) { $R['on'] = ['m' => !empty($b['on']['m']), 'y' => !empty($b['on']['y'])]; $R['onAt'] = gmdate('c'); $ch = true; }
+    if (array_key_exists('to', $b)) { $to = strtolower(trim((string) $b['to'])); if ($to !== '' && !filter_var($to, FILTER_VALIDATE_EMAIL)) { out(['ok' => false, 'err' => 'to'], 400); } $R['to'] = $to; $ch = true; }
+    if (isset($b['cfg']) && is_array($b['cfg'])) { $c = $b['cfg']; $num = function ($a) { return array_map('floatval', array_slice((array) $a, 0, 60)); };
+      $sp = []; foreach ((array) ($c['sp'] ?? []) as $k1 => $v1) { if (preg_match('/^\d{1,2}\|(pk|pc)$/', (string) $k1)) { $sp[$k1] = (float) $v1; } }
+      $R['cfg'] = ['idx' => array_slice((array) ($c['idx'] ?? []), 0, 60), 'names' => array_map(function ($x) { return mb_substr((string) $x, 0, 80); }, array_slice((array) ($c['names'] ?? []), 0, 60)), 'sizes' => array_map(function ($x) { return mb_substr((string) $x, 0, 80); }, array_slice((array) ($c['sizes'] ?? []), 0, 60)), 'WP' => $num($c['WP'] ?? []), 'WB' => $num($c['WB'] ?? []), 'WBP' => $num($c['WBP'] ?? []), 'sp' => $sp, 'lang' => in_array($c['lang'] ?? '', ['hy', 'en', 'ru', 'es'], true) ? $c['lang'] : 'en', 't' => gmdate('c')]; $ch = true; }
+    if ($ch) { kv_put($db, $kk, json_encode($R, JSON_UNESCAPED_UNICODE)); }
+    $res = null; $snd = (string) ($b['send'] ?? '');
+    if ($snd === 'm' || $snd === 'y') { $day = gmdate('Y-m-d'); $R['test'] = ($R['test']['d'] ?? '') === $day ? $R['test'] : ['d' => $day, 'n' => 0]; if ($R['test']['n'] >= 5) { out(['ok' => false, 'err' => 'limit']); }
+      $now = new DateTime('now', new DateTimeZone('America/Los_Angeles'));
+      if ($snd === 'm') { $pv = (clone $now)->modify('first day of last month'); $res = strep_send($db, $em, $R, 'm', (int) $pv->format('Y'), (int) $pv->format('n') - 1); }
+      else { $res = strep_send($db, $em, $R, 'y', (int) $now->format('Y'), null, true); }
+      $R['test']['n']++; kv_put($db, $kk, json_encode($R, JSON_UNESCAPED_UNICODE)); }
+    $A0 = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $acc0 = $A0[$em . '|biz'] ?? [];
+    out(['ok' => true, 'on' => $R['on'] ?? ['m' => false, 'y' => false], 'to' => (string) ($R['to'] ?? ''), 'def' => (string) (($acc0['invEmail'] ?? '') ?: $em), 'sent' => $res ? $res[0] : null, 'sentTo' => $res && $res[0] ? $res[1] : '', 'err' => $res && !$res[0] ? $res[1] : '']);
   case 'acct_upd': // customer: update own profile fields right away (name, store name, phone...), verified by email + token
     $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $tok = (string) ($b['tok'] ?? ''); $ty = ($b['type'] ?? '') === 'biz' ? 'biz' : 'retail';
     if ($em === '' || strlen($tok) < 16) { out(['ok' => false, 'err' => 'auth'], 401); }
