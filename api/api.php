@@ -167,6 +167,23 @@ function stock_from_site($db) {
   if ($seed) { foreach ($todo as $r => $it) { $D[$r] = ['t' => time(), 'seed' => 1]; } kv_put($db, '__stock_done', json_encode($D)); kv_put($db, '__stk_site_seed', (string) time()); return 0; }
   $n = 0; foreach ($todo as $r => $it) { if ($it && stock_out($db, $r, $it)) { $n++; stock_log($db, $r, $it); } } return $n;
 }
+// invoices written by hand in Invoices (not made from an order, which already took its goods) → take their goods out.
+// Only invoices created from 2026-12-05 on (older ones were already counted by hand); drafts wait; void or deleted → put back.
+function stock_from_invoices($db) {
+  $V = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
+  $SL = ['gata' => 0, 'khash' => 1, 'khashbroth' => 2, 'khashset' => 3, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10]; $n = 0; $live = [];
+  foreach ((array) ($V['list'] ?? []) as $v) { if (!is_array($v)) { continue; } $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')); if ($id === '') { continue; }
+    if (!empty($v['auto']) || !empty($v['ord']) || strcmp((string) ($v['created'] ?? ''), '2026-12-05') < 0) { continue; }
+    $stt = (string) ($v['st'] ?? ''); if ($stt === 'draft') { continue; } $ref = 'inv:' . $id;
+    if ($stt === 'void') { if (isset($D[$ref]) && !isset($D['invback:' . $id]) && is_array($D[$ref]['a'] ?? null)) { $back = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$ref]['a']); if (stock_out($db, 'invback:' . $id, $back)) { $n++; stock_log($db, 'invback:' . $id, $back); } $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } continue; }
+    $live[$ref] = 1; if (isset($D[$ref])) { continue; }
+    $it = []; foreach ((array) ($v['lines'] ?? []) as $l) { $pid = (string) ($l['pid'] ?? ''); if (!isset($SL[$pid])) { continue; } $q = (float) ($l['q'] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l['u'] ?? 0)) === 1 ? [$SL[$pid], $q, 0] : [$SL[$pid], 0, $q]; }
+    if ($it && stock_out($db, $ref, $it)) { $n++; stock_log($db, $ref, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
+  foreach ($D as $ref => $o) { if (strpos($ref, 'inv:') !== 0 || isset($live[$ref])) { continue; } $id = substr($ref, 4); if (isset($D['invback:' . $id]) || !is_array($o['a'] ?? null)) { continue; }
+    $still = false; foreach ((array) ($V['list'] ?? []) as $v) { if (is_array($v) && preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')) === $id) { $still = true; break; } } if ($still) { continue; }
+    $back = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $o['a']); if (stock_out($db, 'invback:' . $id, $back)) { $n++; stock_log($db, 'invback:' . $id, $back); } $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; }
+  return $n;
+}
 function stock_log($db, $ref, $it) { $L = json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = [gmdate('c'), $ref, $it]; kv_put($db, '__stock_log', json_encode(array_slice($L, -60), JSON_UNESCAPED_UNICODE)); }
 // for the agents: is the warehouse moving with production and sales, and do the site and Chef Apri agree?
 function stock_audit($db) {
@@ -184,6 +201,7 @@ function apri_watch($db, $force = false) {
   $P = json_decode((kv_get($db, '__apriw') ?: ['v' => '{}'])['v'], true) ?: []; $first = empty($P); $out = [];
   try { stock_from_calls($db); } catch (Throwable $e) {}
   try { stock_from_site($db); } catch (Throwable $e) {}
+  try { stock_from_invoices($db); } catch (Throwable $e) {}
   try { stock_pend_flush($db); } catch (Throwable $e) {}
   $code = 0; $r = apri_rpc('nofa_stock', ['p_token' => $t['v']], $code); $sk = json_decode((string) $r, true);
   if (is_array($sk) && isset($sk['products'])) { $mk = []; $pkd = []; $un = []; $nmm = [];
@@ -931,6 +949,7 @@ switch ($a) {
       else { $v0 = (string) $v; if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
     }
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
+    if (isset($done['noa-inv2'])) { try { stock_from_invoices($db); } catch (Throwable $e) {} }
     if (isset($done['noa-cost-v2']) || isset($done['noa-inv2'])) { try { sms_tick($db, true); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { register_shutdown_function(function () use ($db) { if (function_exists('fastcgi_finish_request')) { @fastcgi_finish_request(); } elseif (function_exists('litespeed_finish_request')) { @litespeed_finish_request(); } try { inv_mail_tick($db); } catch (Throwable $e) {} }); } // invoice PDFs by email, after the reply
     if (isset($done['noa-stock']) || isset($done['noa-soldout'])) { try { notify_tick($db); } catch (Throwable $e) {} }
