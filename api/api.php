@@ -193,6 +193,9 @@ function stock_audit($db) {
   $mis = []; for ($i = 0; $i < 11; $i++) { if ($UN[$i] === null || !is_array($L)) { continue; } $exp = max(0, $UN[$i] - $PT[$i]); if (abs($exp - (float) ($L[$i] ?? 0)) >= 1) { $mis[] = ['slot' => $i, 'site_loose' => (float) ($L[$i] ?? 0), 'apri_un_minus_pending' => $exp]; } }
   $P = json_decode((kv_get($db, '__stock_pend') ?: ['v' => '{}'])['v'], true) ?: []; $old = 0; foreach ($P as $r) { if ((int) ($r['t'] ?? 0) < time() - 3600) { $old++; } }
   $lw = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']);
+  $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $DN = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $ivMiss = [];
+  foreach ((array) ($IV['list'] ?? []) as $v) { if (!is_array($v) || !empty($v['auto']) || !empty($v['ord']) || in_array((string) ($v['st'] ?? ''), ['draft', 'void'], true) || strcmp((string) ($v['created'] ?? ''), '2026-12-05') < 0) { continue; } $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')); if (!isset($DN['inv:' . $id])) { $ivMiss[] = (string) ($v['no'] ?? $id); } }
+  if ($ivMiss) { $mis[] = ['hand_invoices_not_taken_from_stock' => $ivMiss]; }
   return ['names' => pn_names(), 'packs' => $S, 'loose' => $L, 'apri_un' => $UN, 'pending_to_apri' => $PT, 'pending_orders' => count($P), 'pending_older_1h' => $old, 'sql_stock_out_missing' => $old > 0, 'mismatch' => $mis, 'last_apri_sync_min_ago' => $lw ? round((time() - $lw) / 60) : null, 'recent_moves' => array_slice((array) json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true), -15), 'ok' => !$mis && !$old && $lw > time() - 3 * 3600];
 }
 function apri_watch($db, $force = false) {
