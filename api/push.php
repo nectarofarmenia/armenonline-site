@@ -18,7 +18,9 @@ function vapid_jwt($v, $aud) {
 }
 function push_admin($db, $title, $body, $url = 'Admin.dc.html') {
   try {
-    $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; array_unshift($Q, ['t' => now_ms(), 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 240), 'url' => $url]); kv_put($db, '__pushq', json_encode(array_slice($Q, 0, 20), JSON_UNESCAPED_UNICODE));
+    $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; array_unshift($Q, ['t' => now_ms(), 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 240), 'url' => $url]); kv_put($db, '__pushq', json_encode(array_slice($Q, 0, 60), JSON_UNESCAPED_UNICODE));
+    // the same notice on the admin's iPhone app (APNs), with the number of unread notices on the app icon
+    try { $bc = (int) ((kv_get($db, '__admbadge') ?: ['v' => '0'])['v']) + 1; kv_put($db, '__admbadge', (string) $bc); apns_send($db, 'admin', $title, $body, $url, $bc); } catch (Throwable $e) {}
     $S = json_decode((kv_get($db, '__pushsubs') ?: ['v' => '[]'])['v'], true) ?: []; if (!$S) { return; }
     $v = vapid_keys($db); if (!$v) { return; } $keep = []; $changed = false;
     foreach ($S as $sub) { $ep = (string) ($sub['endpoint'] ?? ''); if (!preg_match('#^https://#', $ep)) { $changed = true; continue; }
@@ -40,13 +42,15 @@ function apns_jwt($db, $c) {
 }
 function apns_devs($db) { $r = kv_get($db, '__apnsdev'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
 // $to: 'all' | 'retail' | 'biz' | 'retail:email' | 'biz:email' ; returns number sent
-function apns_send($db, $to, $title, $body, $url = '') {
+function apns_send($db, $to, $title, $body, $url = '', $badge = null) {
   $c = apns_cfg($db); if (empty($c['p8']) || empty($c['kid']) || !function_exists('curl_init')) { return 0; }
   $jwt = apns_jwt($db, $c); if ($jwt === '') { return 0; }
   $D = apns_devs($db); $keep = []; $n = 0; $drop = false;
-  $pay = json_encode(['aps' => ['alert' => ['title' => mb_substr((string) $title, 0, 120), 'body' => mb_substr((string) $body, 0, 300)], 'sound' => 'default'], 'url' => (string) $url], JSON_UNESCAPED_UNICODE);
+  $aps = $title === '' && $body === '' ? [] : ['alert' => ['title' => mb_substr((string) $title, 0, 120), 'body' => mb_substr((string) $body, 0, 300)], 'sound' => 'default'];
+  if ($badge !== null) { $aps['badge'] = max(0, (int) $badge); }
+  $pay = json_encode(['aps' => $aps, 'url' => (string) $url], JSON_UNESCAPED_UNICODE);
   foreach ($D as $d) {
-    $k = (string) ($d['k'] ?? 'guest'); $ok = $to === 'all' || $k === $to || ($to === 'retail' && ($k === 'guest' || strpos($k, 'retail:') === 0)) || ($to === 'biz' && strpos($k, 'biz:') === 0);
+    $k = (string) ($d['k'] ?? 'guest'); $ok = ($to === 'admin') ? !empty($d['adm']) : ($to === 'all' || $k === $to || ($to === 'retail' && ($k === 'guest' || strpos($k, 'retail:') === 0)) || ($to === 'biz' && strpos($k, 'biz:') === 0));
     if (!$ok) { $keep[] = $d; continue; }
     $host = !empty($d['dev']) ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
     $ch = curl_init($host . '/3/device/' . preg_replace('/[^0-9a-f]/i', '', (string) $d['d']));

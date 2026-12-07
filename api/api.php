@@ -679,6 +679,9 @@ switch ($a) {
       $inner = $hy ? '<p style="margin:0 0 12px;font-size:16px">Բարև' . ($first !== '' ? ' ' . mail_esc($first) : '') . ',</p><p style="margin:0 0 14px">Ուրախ ենք ձեզ տեսնել մեր ընտանիքում։ Ձեր հաշիվը <b>Nectar of Armenia</b>-ում պատրաստ է։</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 6px"><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">🛒</td><td style="padding:6px 0;font-size:15px;color:#33403A">Պատվիրեք մի քանի կտտոցով՝ հասցեն ու տվյալները պահված են։</td></tr><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">🚚</td><td style="padding:6px 0;font-size:15px;color:#33403A">Առաքում մինչև 48 ժամում կամ անվճար վերցնել Գլենդելից։</td></tr><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">📦</td><td style="padding:6px 0;font-size:15px;color:#33403A">Հետևեք պատվերին և տեսեք ձեր բոլոր պատվերները մեկ տեղում։</td></tr></table>' . $btn . '<p style="font-size:12.5px;color:#7A817C;margin:18px 0 0">Եթե դուք չեք գրանցվել, պարզապես անտեսեք այս նամակը կամ զանգահարեք +1 (515) 588-5555։</p>'
         : '<p style="margin:0 0 12px;font-size:16px">Hello' . ($first !== '' ? ' ' . mail_esc($first) : '') . ',</p><p style="margin:0 0 14px">We are glad to welcome you to our family. Your <b>Nectar of Armenia</b> account is ready.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 6px"><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">🛒</td><td style="padding:6px 0;font-size:15px;color:#33403A">Order in a few taps — your address and details are saved.</td></tr><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">🚚</td><td style="padding:6px 0;font-size:15px;color:#33403A">Delivery within 48 hours, or free pickup in Glendale.</td></tr><tr><td width="34" valign="top" style="font-size:20px;padding:6px 0">📦</td><td style="padding:6px 0;font-size:15px;color:#33403A">Track your order and see all your orders in one place.</td></tr></table>' . $btn . '<p style="font-size:12.5px;color:#7A817C;margin:18px 0 0">If you did not sign up, just ignore this email or call +1 (515) 588-5555.</p>';
       $e = null; @smtp_send($m, $em, $hy ? 'Բարի գալուստ Nectar of Armenia' : 'Welcome to Nectar of Armenia', mail_tpl($hy ? 'Բարի գալուստ 🌿' : 'Welcome 🌿', $inner, $hy ? 'hy' : 'en'), $e); } }
+    if (!$old) { try { $isB = false; foreach ($acc as $key => $rec) { if (substr((string) $key, -4) === '|biz') { $isB = true; } } $nm = ''; foreach ($acc as $rec) { $nm = trim((string) ($rec['biz'] ?? '')) ?: trim(($rec['first'] ?? '') . ' ' . ($rec['last'] ?? '')); if ($nm !== '') { break; } }
+      $lk = json_decode((kv_get($db, '__pushlast') ?: ['v' => '{}'])['v'], true) ?: []; $lk['accounts|' . $em] = now_ms(); kv_put($db, '__pushlast', json_encode($lk));
+      push_admin($db, '👤 Նոր գրանցում · ' . ($nm !== '' ? mb_substr($nm, 0, 60) : $em), ($isB ? 'Մեծածախ (խանութ)' : 'Մանրածախ') . ' հաշիվ · ' . $em, 'Admin.dc.html'); } catch (Throwable $e) {} }
     out(['ok' => true]);
   case 'cpw_admin': // admin: give a customer a temporary password (forgot-password help)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
@@ -708,6 +711,8 @@ switch ($a) {
     $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $mine = (array) ($rec['acc'] ?? []);
     foreach ($A as $key => $x) { if (is_array($x) && strtolower((string) ($x['email'] ?? '')) === $em) { $mine[strtolower((string) $key)] = $x; } }
     foreach ($mine as $key => $x) { $mine[$key]['tok'] = $rec['tok']; }
+    try { $isB = false; foreach (array_keys($mine) as $key) { if (substr((string) $key, -4) === '|biz') { $isB = true; } } // a store signed in: tell the admin (at most once in 6 hours per store)
+      if ($isB) { $lk2 = '__loginpush|' . $em; $lv = (int) ((kv_get($db, $lk2) ?: ['v' => '0'])['v']); if (now_ms() - $lv > 21600000) { kv_put($db, $lk2, (string) now_ms()); push_admin($db, '🔓 ' . pn_who($db, $em), 'Մուտք գործեց իր խանութի էջ', 'Admin.dc.html'); } } } catch (Throwable $e) {}
     out(['ok' => true, 'tok' => $rec['tok'], 'accounts' => $mine]);
   case 'admin_reset_req': // anyone: email a one-time admin reset link to the owner's notice mailbox (fixed in admin settings, never from the request)
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $fk = '__arr|' . $ip; $fr = kv_get($db, $fk); $fv = $fr ? (json_decode($fr['v'], true) ?: []) : [];
@@ -736,8 +741,10 @@ switch ($a) {
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__pregr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 30) { out(['ok' => false, 'err' => 'rate'], 429); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv));
     $key = 'guest'; $em = strtolower(trim((string) ($b['em'] ?? ''))); $ty = ($b['type'] ?? '') === 'biz' ? 'biz' : 'retail';
     if ($em !== '' && cust_rec($db, $em, $ty, $b['tok'] ?? '')) { $key = $ty . ':' . $em; }
+    $prev = null; foreach (apns_devs($db) as $x) { if (($x['d'] ?? '') === $d) { $prev = $x; } }
+    $adm = !empty($prev['adm']) ? 1 : 0; if (!empty($b['adm'])) { if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $adm = 1; if ($key === 'guest' && $prev) { $key = (string) ($prev['k'] ?? 'guest'); } }
     $D = array_values(array_filter(apns_devs($db), function ($x) use ($d) { return ($x['d'] ?? '') !== $d; }));
-    $D[] = ['d' => $d, 'k' => $key, 't' => now_ms(), 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? 'hy')), 0, 2), 'dev' => !empty($b['dev']) ? 1 : 0];
+    $D[] = ['d' => $d, 'k' => $key, 't' => now_ms(), 'l' => substr(preg_replace('/[^a-z]/', '', (string) ($b['l'] ?? ($prev['l'] ?? 'hy'))), 0, 2), 'dev' => !empty($b['dev']) || !empty($prev['dev']) ? 1 : 0, 'adm' => $adm];
     if (count($D) > 5000) { $D = array_slice($D, -5000); } kv_put($db, '__apnsdev', json_encode($D)); out(['ok' => true, 'k' => $key === 'guest' ? 'guest' : 'me']);
   case 'cpush_key': // anyone: VAPID public key for customer Web Push (Android app / browsers)
     $v = vapid_keys($db); out(['ok' => (bool) $v, 'key' => $v ? $v['pub'] : '']);
@@ -779,8 +786,14 @@ switch ($a) {
   case 'apri_ping': // anyone (Chef Apri app after a save): check Chef Apri now; reads with our own token, takes no input
     if (function_exists('fastcgi_finish_request')) { header('Content-Type: application/json'); echo '{"ok":true}'; fastcgi_finish_request(); try { apri_watch($db); } catch (Throwable $e) {} exit; }
     $w = []; try { $w = apri_watch($db); } catch (Throwable $e) {} out(['ok' => true] + ($isAdmin ? $w : []));
+  case 'push_hist': // admin: the last notices sent to the admin's phone (shown in the admin 🔔 list too)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; out(['ok' => true, 'q' => array_slice($Q, 0, 60)]);
+  case 'adm_badge': // admin: the number of unread notices now (app icon badge on the admin's iPhone app)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $n = max(0, min(999, (int) (body()['n'] ?? 0)));
+    $old = (int) ((kv_get($db, '__admbadge') ?: ['v' => '-1'])['v']); kv_put($db, '__admbadge', (string) $n);
+    if ($old !== $n) { try { apns_send($db, 'admin', '', '', '', $n); } catch (Throwable $e) {} } out(['ok' => true, 'n' => $n]);
   case 'push_latest': // admin: text for the newest notification (used by the service worker)
-    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; out(['ok' => true, 'n' => $Q[0] ?? null, 'q' => array_slice($Q, 0, 6)]);
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; out(['ok' => true, 'n' => $Q[0] ?? null, 'q' => array_slice($Q, 0, 6), 'badge' => (int) ((kv_get($db, '__admbadge') ?: ['v' => '0'])['v'])]);
   case 'my_dlv': // customer: who received an own order, when, signature and photo
     $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $tok = (string) ($b['tok'] ?? ''); $no = preg_replace('/[^A-Za-z0-9\-:]/', '', (string) ($b['no'] ?? ''));
     if ($no === '' || (!cust_rec($db, $em, 'biz', $tok) && !cust_rec($db, $em, 'retail', $tok))) { out(['ok' => false, 'err' => 'auth'], 401); }
@@ -1195,6 +1208,7 @@ switch ($a) {
     if ($tok === '') { $tok = bin2hex(random_bytes(16)); }
     kv_put($db, $k, json_encode(['h' => password_hash($pw, PASSWORD_DEFAULT), 'tok' => $tok, 'acc' => $acc, 't' => now_ms()], JSON_UNESCAPED_UNICODE)); kv_put($db, '__pwr|' . $t, json_encode(['used' => now_ms()]));
     if (!empty($v['inv'])) { $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $chg = false; foreach ($A as $key => $x) { if (is_array($x) && strtolower((string) ($x['email'] ?? '')) === $em && empty($x['joinedAt'])) { $A[$key]['joinedAt'] = gmdate('c'); $chg = true; } } if ($chg) { kv_put($db, 'noa-accounts', json_encode($A, JSON_UNESCAPED_UNICODE)); } }
+    try { push_admin($db, (!empty($v['inv']) ? '🎉 ' : '🔑 ') . pn_who($db, $em), !empty($v['inv']) ? 'Ընդունեց հրավերը, ստեղծեց գաղտնաբառ և մուտք գործեց իր էջ' : 'Փոխեց գաղտնաբառը (մոռացել էր)', 'Admin.dc.html'); } catch (Throwable $e) {}
     out(['ok' => true, 'em' => $em, 'inv' => !empty($v['inv'])]);
   case 'cinvite': // admin: create (or update) a customer account from the owner's data and make a one-time invite link for the customer to take it over
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }

@@ -17,6 +17,7 @@ function showCust(n) {
 function adminFlow() {
   return fetch("/api/api.php?a=push_latest", { credentials: "include", cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
     var show = function (n) { var tt = String(n.title || ""); var ic = /Chef Apri ագենտ/.test(tt) ? "/img/agent-apri-192.png" : (/Nectar ագենտ/.test(tt) ? "/img/agent-nectar-192.png" : ICON); return self.registration.showNotification(n.title || "Nectar of Armenia", { body: n.body || "", icon: ic, badge: ICON, tag: "nofa-" + (n.t || Date.now()), timestamp: n.t || Date.now(), data: { url: "/" + String(n.url || "Admin.dc.html").replace(/^\//, "") } }); };
+    try { if (j && typeof j.badge === "number" && self.navigator.setAppBadge) { self.navigator.setAppBadge(j.badge); } } catch (x) {} // unread count on the app icon
     var Q = (j && j.q) || (j && j.n ? [j.n] : []); if (!Q.length) { return show(j && j.ok ? { title: "Nectar of Armenia", body: "Նոր ծանուցում ադմինում", url: "Admin.dc.html" } : { title: "Nectar of Armenia", body: "", url: "" }); }
     // show every notice not shown yet (several can arrive together), newest last
     return caches.open("nofa-sw").then(function (c) { return c.match("/__pushlast").then(function (r) { return r ? r.text() : "0"; }).then(function (lt) {
