@@ -63,8 +63,8 @@ form{display:flex;flex-direction:column;gap:12px}
 label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#5E6A63}
 input{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #E4DCC8;border-radius:14px;background:#FBF9F4;color:#1E2A24;width:100%}
 input:focus{outline:none;border-color:#EBA93A;box-shadow:0 0 0 3px rgba(235,169,58,.22);background:#fff}
-input[readonly]{color:#6B756F;background:#F3EBD7}
-.pw{position:relative}.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;cursor:pointer;color:#6B756F}
+input[readonly]{color:#5C6660;background:#F3EBD7}
+.pw{position:relative}.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;cursor:pointer;color:#5C6660}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;color:#33403A}
 .chk input{width:20px;height:20px;flex:0 0 20px;accent-color:#1D5545;margin-top:2px}
@@ -73,7 +73,7 @@ input[readonly]{color:#6B756F;background:#F3EBD7}
 .green{background:linear-gradient(180deg,#34806A 0%,#1D5545 55%,#133B30 100%);color:#F6E3B4;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 14px rgba(19,59,48,.3)}
 .ghost{background:#fff;color:#1D5545;border:1.5px solid #D8CDB4}
 .err{color:#B03A2E;font-weight:700;font-size:14px;min-height:0}
-.note{font-size:12.5px;color:#6B756F;text-align:center}
+.note{font-size:12.5px;color:#5C6660;text-align:center}
 .done{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:34px 24px}
 .done .ok{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font-size:36px;color:#133B30;background:linear-gradient(180deg,#FCDB82,#EDB040 55%,#D38A22)}
 .bad{max-width:560px;margin:30px auto;text-align:center}
@@ -89,7 +89,7 @@ input[readonly]{color:#6B756F;background:#F3EBD7}
 .mbox{display:flex;gap:14px;align-items:center;background:#F7F3EA;border-radius:14px;padding:14px 16px;margin:6px 0 20px}
 .mbox b{color:#1D5545}
 .mcta{text-align:center;margin:24px 0 8px}
-.mfoot{margin-top:24px;padding:18px 32px 24px;background:#F7F3EA;font-size:12.5px;color:#6B756F;text-align:center;line-height:1.6}
+.mfoot{margin-top:24px;padding:18px 32px 24px;background:#F7F3EA;font-size:12.5px;color:#5C6660;text-align:center;line-height:1.6}
 .mmeta{max-width:600px;margin:0 auto 12px;font-size:13px;color:#5E6A63;background:#fff;border-radius:12px;padding:10px 14px}
 .mmeta b{color:#1E2A24}
 @media (max-width:860px){.grid{grid-template-columns:1fr}.apri{width:110px}}
@@ -152,8 +152,8 @@ function renderMail(t){var o={s:D.s,o:D.o||D.s,n:(D.n||"").split(" ")[0]||""};
   return '<div class="mailbg"><div class="mmeta"><b>'+t.mSubj+':</b> '+f(t.mSubjT,o)+'<br><b>'+t.mFrom+':</b> Nectar of Armenia &lt;orders@nectarofarmenia.com&gt;<br><b>'+t.mTo+':</b> '+esc(D.e)+'</div>'+
   '<div class="mail"><div class="mhdr"><img src="'+LOGO+'" alt="Nectar of Armenia"><span>'+esc(t.kick.toUpperCase())+'</span></div><div class="mbar"></div><div class="mbody">'+
   '<h1>'+f(t.mHi,o)+'</h1><p>'+f(t.mP1,o)+'</p>'+
-  '<div class="mbox"><span class="av">'+esc((D.s||"?").charAt(0))+'</span><div><b>'+esc(D.s)+'</b><br><span style="color:#6B756F;font-size:14px">'+t.role+': <b>'+esc(ROLES[lang][+D.r||3])+'</b></span></div></div>'+
-  '<p>'+t.mP2+'</p><div class="mcta"><a class="btn gold" href="'+esc(joinUrl())+'">'+t.mCta+' →</a></div><p style="font-size:13px;color:#6B756F">'+t.mP3+'</p></div>'+
+  '<div class="mbox"><span class="av">'+esc((D.s||"?").charAt(0))+'</span><div><b>'+esc(D.s)+'</b><br><span style="color:#5C6660;font-size:14px">'+t.role+': <b>'+esc(ROLES[lang][+D.r||3])+'</b></span></div></div>'+
+  '<p>'+t.mP2+'</p><div class="mcta"><a class="btn gold" href="'+esc(joinUrl())+'">'+t.mCta+' →</a></div><p style="font-size:13px;color:#5C6660">'+t.mP3+'</p></div>'+
   '<div class="mfoot">'+t.mFoot+'<br>nectarofarmenia.com</div></div></div>';}
 function render(){var t=T[lang],app=document.getElementById("app");document.documentElement.lang=lang;
   if(!D){app.innerHTML=hdr()+'<main><div class="card bad"><h2>'+t.badH+'</h2><p class="sub">'+t.badP+'</p></div></main>';return bind();}

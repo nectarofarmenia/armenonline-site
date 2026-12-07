@@ -37,12 +37,12 @@ W.prompt=function(m,v){m=String(m==null?"":m);if(P&&Object.prototype.hasOwnPrope
 .wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}html.emb .sa{display:none}
 .card{background:#fff;border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(29,85,69,.07);margin-bottom:14px}
 h2{font-family:'Noto Serif Armenian',serif;font-weight:600;color:#1D5545;margin:0;font-size:21px}h3{margin:0 0 8px;font-size:15px;color:#1D5545}
-.sub{color:#5E6A63;font-size:13.5px;margin:4px 0 0}.mut{color:#6B756F;font-size:12.5px}
+.sub{color:#5E6A63;font-size:13.5px;margin:4px 0 0}.mut{color:#5C6660;font-size:12.5px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.rowl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{border:1.5px solid #E4DCC8;background:#fff;color:#1D5545;border-radius:999px;padding:8px 14px;font:800 13px Manrope,'Noto Sans Armenian',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover{border-color:#1D5545}.btn.g{background:#1D5545;border-color:#1D5545;color:#F6E3B4}.btn.y{background:linear-gradient(180deg,#FCDB82,#EDB040 55%,#D38A22);border:0;color:#133B30}.btn.r{color:#A1362A}.btn.s{padding:5px 10px;font-size:12px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.tab{border:1.5px solid #E4DCC8;background:#FBF9F4;border-radius:12px;padding:9px 14px;font:800 13.5px Manrope,'Noto Sans Armenian',sans-serif;color:#1D5545;cursor:pointer}.tab.on{background:#1D5545;color:#F6E3B4;border-color:#1D5545}
-.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px}.k{padding:10px 12px;border-radius:14px;background:#FBF9F4;border:1px solid #ECE3CF}.k span{display:block;font-size:12px;color:#6B756F;font-weight:700}.k b{font-size:20px;color:#1D5545;font-variant-numeric:tabular-nums}.k.red b{color:#A1362A}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px}.k{padding:10px 12px;border-radius:14px;background:#FBF9F4;border:1px solid #ECE3CF}.k span{display:block;font-size:12px;color:#5C6660;font-weight:700}.k b{font-size:20px;color:#1D5545;font-variant-numeric:tabular-nums}.k.red b{color:#A1362A}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1.5px solid #E4DCC8;background:#fff;color:#1D5545;border-radius:999px;padding:6px 12px;font:700 13px Manrope,'Noto Sans Armenian',sans-serif;cursor:pointer}.chip.on{background:#1D5545;color:#F6E3B4;border-color:#1D5545}
 input.t,select.t,textarea.t{font:inherit;font-size:14px;padding:8px 10px;border:1.5px solid #E4DCC8;border-radius:10px;background:#FFFDF8;min-width:0;width:100%}input.t:focus,select.t:focus,textarea.t:focus{outline:2px solid #8CC5A2;border-color:#8CC5A2}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#8A7A55}
@@ -57,7 +57,7 @@ a.cn,button.cn{border:0;background:none;padding:0;font:inherit;font-weight:800;c
 .note{padding:10px 12px;border-radius:12px;background:#FFF6E0;border:1px solid #F1D9A6;font-size:13px;color:#6B5A30}
 .ok{padding:10px 12px;border-radius:12px;background:#E8F1EC;border:1px solid #8CC5A2;font-size:13px;color:#1D5545;font-weight:700}
 .vgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.side{display:flex;flex-direction:column;gap:10px;position:sticky;top:10px}.side .btn{justify-content:center;width:100%}
-.log{font-size:12px;color:#6B756F;display:flex;flex-direction:column;gap:3px}
+.log{font-size:12px;color:#5C6660;display:flex;flex-direction:column;gap:3px}
 /* invoice document — NofA template */
 .doc{--g:#1F4A42;--gd:#B8913F;--gl:#F4EFE3;background:#fff;color:#1E2A24;font-family:Manrope,'Noto Sans Armenian',sans-serif;max-width:816px;margin:0 auto;position:relative;overflow:hidden;box-shadow:0 10px 34px rgba(29,85,69,.10);border-radius:4px;padding:0 0 26px}
 .doc .top{padding:30px 56px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.doc .top img{width:200px;display:block}
@@ -484,4 +484,5 @@ button:active:not(:disabled),a.btn:active{filter:brightness(.93)}
   window.addEventListener("popstate", anim); last = tab();
 })();
 </script>
+<script src="a11y.js?v=1" defer></script>
 </body></html>
