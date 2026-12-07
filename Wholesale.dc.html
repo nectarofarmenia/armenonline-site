@@ -1286,5 +1286,36 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   }
   var q = false; put(); new MutationObserver(function () { if (q) { return; } q = true; requestAnimationFrame(function () { q = false; put(); }); }).observe(document.documentElement, { childList: true, subtree: true }); // the page re-renders its footer, so keep re-adding
 })();</script>
+<script id="nofa-ws-app">(function () {
+  /* Wholesale page: "Order with the Nectar app" block before the application form (hidden inside the app itself) */
+  if (window.__nofaWsApp) { return; } window.__nofaWsApp = 1;
+  function inApp() { try { var C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) { return true; } if (/[?&]source=(ios|android)-app/.test(location.search) || /^android-app:/.test(document.referrer || "")) { return true; } return sessionStorage.getItem("nofa-twa") === "1" || sessionStorage.getItem("nofa-ios") === "1" || window.matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; } }
+  if (inApp()) { return; }
+  var AS = "https://apps.apple.com/app/nectar-of-armenia/id6841868663", GP = "https://play.google.com/store/apps/details?id=com.nectarofarmenia.app";
+  var TX = {
+    hy: { k: "Հավելված", h: "Պատվիրեք Nectar հավելվածով", s: "Ձեր բիզնես հաշիվը՝ միշտ ձեր հեռախոսում։ Մուտք գործեք նույն email-ով և գաղտնաբառով, ինչ կայքում։", l: ["Արագ պատվեր՝ ձեր մեծածախ գներով", "Նախորդ պատվերի կրկնում մեկ սեղմումով", "Պատվերի կարգավիճակ և ծանուցումներ", "Հաշիվներ և վճարում քարտով կամ Zelle-ով"], d: "iPhone · iPad · Android · Mac (Apple silicon)" },
+    en: { k: "App", h: "Order with the Nectar app", s: "Your business account, always on your phone. Sign in with the same email and password as on the website.", l: ["Quick order at your wholesale prices", "Repeat a past order in one tap", "Order status and notifications", "Invoices and payment by card or Zelle"], d: "iPhone · iPad · Android · Mac (Apple silicon)" },
+    ru: { k: "Приложение", h: "Заказывайте в приложении Nectar", s: "Ваш бизнес-аккаунт всегда в телефоне. Войдите с тем же email и паролем, что и на сайте.", l: ["Быстрый заказ по вашим оптовым ценам", "Повтор прошлого заказа в одно касание", "Статус заказа и уведомления", "Счета и оплата картой или Zelle"], d: "iPhone · iPad · Android · Mac (Apple silicon)" },
+    es: { k: "App", h: "Pida con la app Nectar", s: "Su cuenta de empresa, siempre en su teléfono. Inicie sesión con el mismo email y contraseña que en el sitio web.", l: ["Pedido rápido con sus precios mayoristas", "Repita un pedido anterior con un toque", "Estado del pedido y notificaciones", "Facturas y pago con tarjeta o Zelle"], d: "iPhone · iPad · Android · Mac (Apple silicon)" }
+  };
+  function lang() { try { return String(localStorage.getItem("noa-lang") || "hy").replace(/"/g, "").slice(0, 2); } catch (e) { return "hy"; } }
+  function html(L) { var T = TX[L] || TX.en;
+    return '<div style="max-width:1080px;margin:0 auto;padding:64px 20px;display:flex;flex-wrap:wrap;gap:36px;align-items:center;justify-content:space-between">'
+      + '<div style="flex:1 1 420px;min-width:0"><div style="font:700 12.5px/1 var(--f-body,system-ui);letter-spacing:.18em;text-transform:uppercase;color:#C98A1E">' + T.k + '</div>'
+      + '<h2 style="margin:12px 0 12px;font-family:Fraunces,\'Noto Serif Armenian\',Georgia,serif;font-size:clamp(28px,3.4vw,40px);line-height:1.12;color:#1D5545">' + T.h + '</h2>'
+      + '<p style="margin:0 0 18px;font-size:16.5px;line-height:1.6;color:#4E5A53;max-width:560px">' + T.s + '</p>'
+      + '<ul style="list-style:none;padding:0;margin:0;display:grid;gap:10px">' + T.l.map(function (x) { return '<li style="display:flex;gap:10px;align-items:flex-start;font-size:15.5px;color:#26302B"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#1D5545;color:#F7F3EA;display:grid;place-items:center;font-size:12px;margin-top:1px">✓</span>' + x + '</li>'; }).join("") + '</ul></div>'
+      + '<div style="flex:0 1 320px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#1D5545;border-radius:22px;padding:30px 26px;color:#F7F3EA;text-align:center">'
+      + '<img src="/img/icon-192-green.png" alt="" width="72" height="72" style="width:72px;height:72px;border-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,.25)">'
+      + '<div style="font-weight:700;font-size:17px">Nectar of Armenia</div>'
+      + '<a href="' + AS + '" target="_blank" rel="noopener" aria-label="Download on the App Store"><img src="/img/badge-app-store.svg" alt="Download on the App Store" style="display:block;height:48px;width:auto"></a>'
+      + '<a href="' + GP + '" target="_blank" rel="noopener" aria-label="Get it on Google Play"><img src="/img/badge-google-play.svg" alt="Get it on Google Play" style="display:block;height:48px;width:auto"></a>'
+      + '<div style="font-size:12.5px;opacity:.75">' + T.d + '</div></div></div>'; }
+  var last = "";
+  function put() { var ap = document.getElementById("apply"); if (!ap) { return; } var L = lang(); var b = document.getElementById("nofa-ws-appsec");
+    if (b && b.nextElementSibling === ap && last === L) { return; } if (!b) { b = document.createElement("section"); b.id = "nofa-ws-appsec"; b.style.cssText = "background:#F7F3EA;border-top:1px solid #E6DDC8"; }
+    if (last !== L || !b.firstChild) { b.innerHTML = html(L); last = L; } if (b.nextElementSibling !== ap) { ap.parentNode.insertBefore(b, ap); } }
+  setInterval(put, 800); document.addEventListener("DOMContentLoaded", put); put();
+})();</script>
 </body>
 </html>
