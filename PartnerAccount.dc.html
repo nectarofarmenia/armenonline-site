@@ -1,6 +1,35 @@
 <!doctype html>
 <html lang="hy">
-<head>
+<head><script id="nofa-viewas">(function () {
+  /* Admin "see it as the customer": PartnerAccount / MyAccount opened with ?viewas=<email>|biz shows that customer's page, READ-ONLY.
+     Works only with the data this browser already has (the admin's copy); nothing is written: localStorage writes stay in memory,
+     and every API call except reading is answered "viewas" without reaching the server. */
+  var key = null; try { var m = location.search.match(/[?&]viewas=([^&#]+)/); if (m) { key = decodeURIComponent(m[1]); sessionStorage.setItem("nofa-viewas", key); } else { key = sessionStorage.getItem("nofa-viewas"); } } catch (e) {}
+  if (!key) { return; }
+  var LSo = window.localStorage, P = Storage.prototype, g = P.getItem, s = P.setItem, r = P.removeItem, ov = {}, del = {};
+  var A = {}; try { A = JSON.parse(g.call(LSo, "noa-accounts") || "{}") || {}; } catch (e) {}
+  var acc = A[key]; if (!acc || !acc.email) { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} return; }
+  ov["noa-user"] = JSON.stringify(acc); ov["noa-session"] = String(acc.email).toLowerCase() + "|" + (acc.type === "biz" ? "biz" : "retail");
+  P.getItem = function (k) { if (this === LSo) { if (Object.prototype.hasOwnProperty.call(ov, k)) { return ov[k]; } if (del[k]) { return null; } } return g.call(this, k); };
+  P.setItem = function (k, v) { if (this === LSo) { ov[k] = String(v); delete del[k]; return; } return s.call(this, k, v); };
+  P.removeItem = function (k) { if (this === LSo) { delete ov[k]; del[k] = 1; return; } return r.call(this, k); };
+  var READ = { pub: 1, my: 1, all: 1, ping: 1, my_dlv: 1, ads_cfg: 1, cpush_key: 1 };
+  function act(u) { var x = /api\.php\?a=([a-z_]+)/.exec(String(u || "")); return x ? x[1] : null; }
+  var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u); if (a && !READ[a]) { return Promise.resolve(new Response(JSON.stringify({ ok: false, err: "viewas" }), { headers: { "Content-Type": "application/json" } })); } return of.apply(this, arguments); };
+  var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (mm, u) { this.__va = act(u); return xo.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function () { if (this.__va && !READ[this.__va]) { return; } return xs.apply(this, arguments); };
+  if (navigator.sendBeacon) { navigator.sendBeacon = function () { return true; }; }
+  try { if (window.Notification) { Object.defineProperty(Notification, "requestPermission", { value: function () { return Promise.resolve("default"); } }); } } catch (e) {}
+  window.__nofaViewAs = key;
+  var who = acc.biz || ((acc.first || "") + " " + (acc.last || "")).trim() || acc.email;
+  function bar() { if (document.getElementById("va-bar")) { return; } var b = document.createElement("div"); b.id = "va-bar";
+    b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100001;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#7A1F1F;color:#fff;padding:9px 12px 9px 16px;border-radius:999px;font:700 14px Manrope,'Noto Sans Armenian',system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)";
+    b.innerHTML = '<span>👁 Դիտում եք որպես <u>' + String(who).replace(/[<>&"]/g, "") + '</u> · միայն դիտում, ոչինչ չի պահվում</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7A1F1F;font:800 13px inherit;font-family:inherit;padding:6px 14px;cursor:pointer">Փակել</button>';
+    b.querySelector("button").addEventListener("click", function () { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} window.close(); setTimeout(function () { location.href = "Admin.dc.html"; }, 200); });
+    document.body.appendChild(b); }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", bar); } else { bar(); } setInterval(bar, 2000);
+})();</script>
 <script id="nofa-alert">(function(){var W=window,TT=W.NOFA_DLG_TITLE||"Nectar of Armenia",NC=W.confirm.bind(W),NP=W.prompt.bind(W);
 var top=null;try{if(W.top!==W&&W.top.nofaDlg){top=W.top;}}catch(e){}
 function css(){if(document.getElementById("nfa-css"))return;var st=document.createElement("style");st.id="nfa-css";st.textContent=".nfa-ov{position:fixed;inset:0;z-index:2147483600;background:rgba(10,30,24,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;animation:nfaF .16s ease-out}.nfa-ov.out{animation:nfaFo .16s ease-in forwards}.nfa-box{width:min(440px,100%);background:#FFFDF8;border-radius:22px;border-top:5px solid #1D5545;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:22px 22px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-family:Manrope,'Noto Sans Armenian',system-ui,sans-serif;animation:nfaP .22s cubic-bezier(.2,.9,.3,1.25)}.nfa-ov.out .nfa-box{animation:nfaPo .16s ease-in forwards}.nfa-ic{width:54px;height:54px;border-radius:999px;background:#EEF4F0;border:2px solid #EBA93A;display:flex;align-items:center;justify-content:center;font-size:26px;margin-top:-50px;box-shadow:0 6px 16px rgba(0,0,0,.18)}.nfa-tt{font:600 15px Fraunces,'Noto Serif Armenian',Lora,serif;color:#1D5545;letter-spacing:.02em}.nfa-msg{color:#26332D;font-size:16px;line-height:1.5;white-space:pre-line;max-height:50vh;overflow:auto;overflow-wrap:anywhere}.nfa-in{width:100%;box-sizing:border-box;border:1.5px solid #CFE0D6;border-radius:12px;padding:10px 12px;font:14px Manrope,sans-serif;color:#1F2D27;background:#fff}.nfa-bt{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;width:100%}.nfa-ok,.nfa-no{min-width:130px;min-height:46px;border:0;border-radius:999px;font:800 15px Manrope,'Noto Sans Armenian',sans-serif;cursor:pointer;padding:0 20px}.nfa-ok{background:linear-gradient(180deg,#FCDB82,#EDB040 55%,#D38A22);color:#133B30;box-shadow:0 4px 0 #B8741A,0 8px 18px rgba(211,138,34,.35)}.nfa-ok.dg{background:linear-gradient(180deg,#E8695B,#C83A2C);color:#fff;box-shadow:0 4px 0 #8E2318,0 8px 18px rgba(200,58,44,.3)}.nfa-no{background:#EEF4F0;color:#1D5545;box-shadow:inset 0 0 0 1.5px #CFE0D6}.nfa-ok:active,.nfa-no:active{transform:translateY(2px)}.nfa-ok:focus-visible,.nfa-no:focus-visible{outline:3px solid #1D5545;outline-offset:3px}@keyframes nfaF{from{opacity:0}}@keyframes nfaFo{to{opacity:0}}@keyframes nfaP{from{opacity:0;transform:translateY(18px) scale(.94)}}@keyframes nfaPo{to{opacity:0;transform:scale(.96)}}";(document.head||document.documentElement).appendChild(st);}
