@@ -164,7 +164,7 @@
     setLang(); skip();
     fab = D.createElement("button"); fab.type = "button"; fab.id = "nofa-a11y-fab"; fab.textContent = "♿"; fab.setAttribute("aria-haspopup", "dialog"); fab.setAttribute("aria-expanded", "false");
     fab.addEventListener("click", function () { if (panel && !panel.hidden) { closeP(); } else { openP(); } });
-    D.body.appendChild(fab);
+    if (CFG.fab !== false) { D.body.appendChild(fab); } /* fab:false = only the ☰ menu item (Chef Apri) */
     relabel(); fixes();
     var to = 0; new MutationObserver(function () { if (to) { return; } to = setTimeout(function () { to = 0; fixes(); setLang(); }, 400); }).observe(D.body, { childList: true, subtree: true });
     D.addEventListener("click", function () { setTimeout(setLang, 350); });
