@@ -774,7 +774,8 @@ switch ($a) {
   case 'apns_info': // admin: is iPhone push set up, how many devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $c = apns_cfg($db); $D = apns_devs($db); $acc = 0; foreach ($D as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $acc++; } }
     $W = wp_subs($db); $wa = 0; foreach ($W as $x) { if (($x['k'] ?? 'guest') !== 'guest') { $wa++; } }
-    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc, 'web_devices' => count($W), 'web_signed_in' => $wa, 'dbg' => array_slice(json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: [], -15)]);
+    $admD = 0; foreach ($D as $x) { if (!empty($x['adm'])) { $admD++; } } $admW = json_decode((kv_get($db, '__pushsubs') ?: ['v' => '[]'])['v'], true) ?: [];
+    out(['ok' => true, 'on' => !empty($c['p8']), 'kid' => $c['kid'] ?? '', 'devices' => count($D), 'signed_in' => $acc, 'admin_app_devices' => $admD, 'admin_web_subs' => count($admW), 'admin_web_ua' => array_map(function ($x) { return substr((string) ($x['ua'] ?? ''), 0, 60) . ' · ' . date('M j H:i', (int) (($x['at'] ?? 0) / 1000)); }, array_slice($admW, -5)), 'badge' => (int) ((kv_get($db, '__admbadge') ?: ['v' => '0'])['v']), 'web_devices' => count($W), 'web_signed_in' => $wa, 'dbg' => array_slice(json_decode((kv_get($db, '__apnsdbg') ?: ['v' => '[]'])['v'], true) ?: [], -15)]);
   case 'apns_test': // admin: test iPhone push to one customer's devices (or every device)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $n = 0;
     $tt = '🔔 Nectar of Armenia'; $tb = 'Ծանուցումները աշխատում են · Notifications work'; $w = 0;
