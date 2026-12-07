@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="hy">
-<head><script id="nofa-viewas">(function () {
+<head><meta charset="utf-8"><script id="nofa-viewas">(function () {
   /* Admin "see it as the customer": PartnerAccount / MyAccount opened with ?viewas=<email>|biz shows that customer's page, READ-ONLY.
      Works only with the data this browser already has (the admin's copy); nothing is written: localStorage writes stay in memory,
      and every API call except reading is answered "viewas" without reaching the server. */
@@ -25,7 +25,7 @@
   var who = acc.biz || ((acc.first || "") + " " + (acc.last || "")).trim() || acc.email;
   function bar() { if (document.getElementById("va-bar")) { return; } var b = document.createElement("div"); b.id = "va-bar";
     b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100001;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#7A1F1F;color:#fff;padding:9px 12px 9px 16px;border-radius:999px;font:700 14px Manrope,'Noto Sans Armenian',system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)";
-    b.innerHTML = '<span>👁 Դիտում եք որպես <u>' + String(who).replace(/[<>&"]/g, "") + '</u> · միայն դիտում, ոչինչ չի պահվում</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7A1F1F;font:800 13px inherit;font-family:inherit;padding:6px 14px;cursor:pointer">Փակել</button>';
+    b.innerHTML = '<span>\ud83d\udc41 \u0534\u056b\u057f\u0578\u0582\u0574 \u0565\u0584 \u0578\u0580\u057a\u0565\u057d <u>' + String(who).replace(/[<>&"]/g, "") + '</u> \u00b7 \u0574\u056b\u0561\u0575\u0576 \u0564\u056b\u057f\u0578\u0582\u0574, \u0578\u0579\u056b\u0576\u0579 \u0579\u056b \u057a\u0561\u0570\u057e\u0578\u0582\u0574</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7A1F1F;font:800 13px inherit;font-family:inherit;padding:6px 14px;cursor:pointer">\u0553\u0561\u056f\u0565\u056c</button>';
     b.querySelector("button").addEventListener("click", function () { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} window.close(); setTimeout(function () { location.href = "Admin.dc.html"; }, 200); });
     document.body.appendChild(b); }
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", bar); } else { bar(); } setInterval(bar, 2000);
