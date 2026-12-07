@@ -27,7 +27,7 @@ SetEnvIf Cookie "nofa_cc=1" NOFA_CC
 </IfModule>
 <IfModule mod_headers.c>
 <FilesMatch "\.html$">
-Header always set Clear-Site-Data "\"cache\"" env=!NOFA_CC
+Header always set Clear-Site-Data '"cache"' env=!NOFA_CC
 Header always add Set-Cookie "nofa_cc=1; Max-Age=31536000; Path=/; Secure; SameSite=Lax" env=!NOFA_CC
 </FilesMatch>
 </IfModule>
