@@ -2017,7 +2017,7 @@ invite: function () { var em = (st.inv || "").trim(); if (!em || em.indexOf("@")
     document.body.appendChild(d);
     var fig = d.querySelector(".ap-fig"), tEl = d.querySelector(".ap-t"), pEl = d.querySelector(".ap-p"), dots = d.querySelector(".ap-dots");
     var i = 0, tm = null;
-    function paint() { var TT = window.NOFA_THEME && window.NOFA_THEME.tips ? (window.NOFA_THEME.tips[L()] || window.NOFA_THEME.tips.en) : null; var tp = (TT && TT[KIND] ? TT[KIND] : []).concat(T()[KIND]); i = i % tp.length; tEl.textContent = i === 0 ? hello() : (L() === "hy" ? "Շեֆ Ապրի" : "Chef Apri"); var it = tp[i]; var tx = typeof it === "string" ? it : it[0]; pEl.textContent = tx; var act = d.querySelector(".ap-act"); if (typeof it !== "string" && it[1]) { act.textContent = it[1] + " →"; act.setAttribute("href", ISMAIN && it[2].indexOf("Main.dc.html#") === 0 ? it[2].slice(12) : it[2]); act.className = "ap-act on"; } else { act.className = "ap-act"; }
+    function paint() { var TT = window.NOFA_THEME && window.NOFA_THEME.tips ? (window.NOFA_THEME.tips[L()] || window.NOFA_THEME.tips.en) : null; var tp = (TT && TT[KIND] && KIND !== "biz" && KIND !== "ws" ? TT[KIND] : []).concat((typeof window.NOFA_APRI_TIPS === "function" && window.NOFA_APRI_TIPS(KIND, L())) || [], T()[KIND]); i = i % tp.length; tEl.textContent = i === 0 ? hello() : (L() === "hy" ? "Շեֆ Ապրի" : "Chef Apri"); var it = tp[i]; var tx = typeof it === "string" ? it : it[0]; pEl.textContent = tx; var act = d.querySelector(".ap-act"); if (typeof it !== "string" && it[1]) { act.textContent = it[1] + " →"; act.setAttribute("href", ISMAIN && it[2].indexOf("Main.dc.html#") === 0 ? it[2].slice(12) : it[2]); act.className = "ap-act on"; } else { act.className = "ap-act"; }
       d.querySelector(".ap-nx").textContent = T().next + " →"; d.querySelector(".ap-hd").textContent = T().hide; fig.setAttribute("aria-label", T().call);
       dots.innerHTML = tp.map(function (_, k) { return "<i class='" + (k === i ? "on" : "") + "'></i>"; }).join(""); }
     function arm() { clearTimeout(tm); tm = setTimeout(peek, 14000); }
@@ -2769,76 +2769,49 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   var q = false; put(); new MutationObserver(function () { if (q) { return; } q = true; requestAnimationFrame(function () { q = false; put(); }); }).observe(document.documentElement, { childList: true, subtree: true }); // the page re-renders its footer, so keep re-adding
 })();</script>
 <script id="nofa-apri-tips">(function () {
-  /* Chef Apri rises from the bottom with ONE useful setting the customer has not done yet (invoice email, notifications, app, sales report, our contact).
-     "Later" hides that tip for 3 days, "Done"/"Don't show" for good (per browser). At most one tip per visit, 5 s after the page settles. */
+  /* Settings tips for Chef Apri (the dock in #nofa-apri) on the partner page: the useful settings this customer has not done yet come first,
+     each with a button that takes them straight there (href "#apri-…" is handled below). */
   if (window.__nofaTips) { return; } window.__nofaTips = 1;
   function J(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function lang() { var l = String(J("noa-lang", "hy") || "hy").slice(0, 2); return ({ hy: 1, en: 1, ru: 1, es: 1 })[l] ? l : "hy"; }
   function inApp() { try { var C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) { return true; } return sessionStorage.getItem("nofa-twa") === "1" || sessionStorage.getItem("nofa-ios") === "1" || window.matchMedia("(display-mode: standalone)").matches; } catch (e) { return false; } }
-  function acct() { var u = J("noa-user", null); if (!u || !u.email) { return null; } var A = J("noa-accounts", {}); return A[String(u.email).toLowerCase() + "|biz"] || A[String(u.email).toLowerCase() + "|retail"] || u; }
+  function acct() { var u = J("noa-user", null); if (!u || !u.email) { return {}; } var A = J("noa-accounts", {}); return A[String(u.email).toLowerCase() + "|biz"] || u; }
   function nav(icon) { var b = Array.prototype.filter.call(document.querySelectorAll("button.wa-nav"), function (x) { return x.textContent.indexOf(icon) >= 0; })[0]; if (b) { b.click(); window.scrollTo({ top: 0, behavior: "smooth" }); return true; } return false; }
   var iOS = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
   var AS = "https://apps.apple.com/app/nectar-of-armenia/id6841868663", GP = "https://play.google.com/store/apps/details?id=com.nectarofarmenia.app";
   var TX = {
-    hy: { hi: "Շեֆ Ապրիի խորհուրդը", later: "Հետո", never: "Այլևս չցուցադրել",
-      inv: ["Ավելացրեք հաշիվների email-ը", "Ձեր հաշվապահը ամեն նոր ինվոյս PDF-ով կստանա ավտոմատ։", "Ավելացնել"],
-      push: ["Միացրեք ծանուցումները", "Կիմանաք, երբ պատվերը հաստատվի, ճանապարհին լինի կամ նոր հաշիվ գա։", "Միացնել"],
-      app: ["Ներբեռնեք Nectar հավելվածը", "Պատվիրեք հեռախոսից՝ նույն email-ով և գաղտնաբառով։", "Ներբեռնել"],
-      rep: ["Ամսական վաճառքի հաշվետվություն", "Ամեն ամսի 1-ին email-ով կստանաք, թե ինչ և որքան եք վաճառել։", "Միացնել"],
-      vcf: ["Պահպանեք մեր համարը", "Զանգերն ու SMS-ները կերևան «Nectar of Armenia» անունով։", "Պահպանել"] },
-    en: { hi: "Chef Apri's tip", later: "Later", never: "Don't show again",
-      inv: ["Add your invoice email", "Your accountant will get every new invoice as a PDF automatically.", "Add"],
-      push: ["Turn on notifications", "Know when an order is confirmed, on the way, or a new invoice arrives.", "Turn on"],
-      app: ["Get the Nectar app", "Order from your phone with the same email and password.", "Download"],
-      rep: ["Monthly sales report", "Get what and how much you sold by email on the 1st of every month.", "Turn on"],
-      vcf: ["Save our number", "Our calls and texts will show as “Nectar of Armenia”.", "Save"] },
-    ru: { hi: "Совет Шефа Апри", later: "Позже", never: "Больше не показывать",
-      inv: ["Добавьте email для счетов", "Ваш бухгалтер будет получать каждый новый счёт в PDF автоматически.", "Добавить"],
-      push: ["Включите уведомления", "Узнаете, когда заказ подтверждён, в пути или пришёл новый счёт.", "Включить"],
-      app: ["Скачайте приложение Nectar", "Заказывайте с телефона с тем же email и паролем.", "Скачать"],
-      rep: ["Ежемесячный отчёт о продажах", "1-го числа каждого месяца на email: что и сколько вы продали.", "Включить"],
-      vcf: ["Сохраните наш номер", "Звонки и SMS будут видны как «Nectar of Armenia».", "Сохранить"] },
-    es: { hi: "Consejo del Chef Apri", later: "Luego", never: "No mostrar más",
-      inv: ["Agregue el email de facturas", "Su contador recibirá cada factura nueva en PDF automáticamente.", "Agregar"],
-      push: ["Active las notificaciones", "Sepa cuándo su pedido se confirma, va en camino o llega una factura.", "Activar"],
-      app: ["Descargue la app Nectar", "Pida desde su teléfono con el mismo email y contraseña.", "Descargar"],
-      rep: ["Informe mensual de ventas", "Cada día 1 recibirá por email qué y cuánto vendió.", "Activar"],
-      vcf: ["Guarde nuestro número", "Nuestras llamadas y SMS aparecerán como “Nectar of Armenia”.", "Guardar"] }
+    hy: { inv: ["📧 Կարգավորումներում ավելացրեք ձեր email-ը, և ամեն նոր ինվոյս PDF-ով ավտոմատ կգա ձեր (կամ ձեր հաշվապահի) փոստին։", "Ավելացնել email"],
+      push: ["🔔 Միացրեք ծանուցումները. կիմանաք, երբ պատվերը հաստատվի, ճանապարհին լինի կամ նոր հաշիվ գա։", "Միացնել"],
+      rep: ["📈 «Ստատիստիկա» բաժնում միացրեք ամսական և տարեկան վաճառքի հաշվետվությունը, այն կգա ձեր email-ին։", "Բացել"],
+      team: ["👥 «Թիմ» բաժնում ավելացրեք ձեր աշխատակիցներին. ով պատվիրում է, ով վճարում, ով ընդունում ապրանքը։", "Թիմ"],
+      loc: ["📍 Մի քանի խանութ ունե՞ք։ «Մասնաճյուղեր» բաժնում ավելացրեք հասցեները, և արագ պատվերում կընտրեք, թե ուր առաքել։", "Մասնաճյուղեր"],
+      store: ["🏪 «Խանութի մասին» բաժնում լրացրեք ձեր խանութի տվյալները և Seller's Permit-ը, որ հաշիվները ճիշտ լինեն։", "Լրացնել"],
+      app: ["📱 Ներբեռնեք Nectar հավելվածը և պատվիրեք հեռախոսից՝ նույն email-ով և գաղտնաբառով։", "Ներբեռնել"],
+      vcf: ["📇 Պահպանեք մեր համարը, որ զանգերն ու SMS-ները երևան «Nectar of Armenia» անունով։", "Պահպանել"] },
+    en: { inv: ["📧 Add your email in Settings and every new invoice will arrive as a PDF in your (or your accountant's) inbox automatically.", "Add email"],
+      push: ["🔔 Turn on notifications to know when an order is confirmed, on the way, or a new invoice arrives.", "Turn on"],
+      rep: ["📈 In Statistics, turn on the monthly and yearly sales report; it comes to your email.", "Open"],
+      team: ["👥 In Team, add your staff: who orders, who pays, who receives the goods.", "Team"],
+      loc: ["📍 More than one store? Add the addresses in Locations and pick where to deliver in quick order.", "Locations"],
+      store: ["🏪 Fill in your store details and Seller's Permit in Store info so your invoices are right.", "Fill in"],
+      app: ["📱 Get the Nectar app and order from your phone with the same email and password.", "Download"],
+      vcf: ["📇 Save our number so our calls and texts show as “Nectar of Armenia”.", "Save"] }
   };
-  var ST = J("noa-apri-tips", {}) || {};
-  function save() { try { localStorage.setItem("noa-apri-tips", JSON.stringify(ST)); } catch (e) {} }
-  function hidden(id) { var v = ST[id]; return v === "x" || (typeof v === "number" && v > Date.now()); }
-  function tips() { var a = acct() || {}, L = [];
-    if (a.type === "biz" && !a.invEmail) { L.push({ id: "inv", go: function () { nav("⚙️"); setTimeout(function () { var i = document.querySelector('input[oninput], input'); var f = Array.prototype.filter.call(document.querySelectorAll("input"), function (x) { return /invoice|հաշիվ|счет|factur/i.test((x.closest("label") || x.parentNode || {}).textContent || ""); })[0]; if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus(); } }, 700); return false; } }); }
-    if (window.Notification && Notification.permission === "default") { L.push({ id: "push", go: function () { try { var p = Notification.requestPermission(); if (p && p.then) { p.then(function (r) { if (r === "granted") { ST.push = "x"; save(); } }); } } catch (e) {} return true; } }); }
-    if (!inApp()) { L.push({ id: "app", go: function () { window.open(iOS ? AS : GP, "_blank", "noopener"); return true; } }); }
-    var R = window.__nofaRP; if (a.type === "biz" && R && R.ld === 2 && !R.on.m) { L.push({ id: "rep", go: function () { nav("📈") || nav("📊"); return false; } }); }
-    L.push({ id: "vcf", go: function () { location.href = "/nectar-" + (lang() === "hy" ? "hy" : "en") + ".vcf"; return true; } });
-    return L.filter(function (x) { return !hidden(x.id); }); }
-  var css = "#apri-tip{position:fixed;left:16px;bottom:16px;z-index:9998;display:flex;align-items:flex-end;gap:0;max-width:min(430px,calc(100vw - 32px));transform:translateY(140%);transition:transform .6s cubic-bezier(.2,.9,.25,1.15);pointer-events:none}"
-    + "#apri-tip.on{transform:translateY(0)}#apri-tip img{width:96px;height:auto;flex:none;margin-right:-14px;margin-bottom:-6px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18));pointer-events:none}"
-    + "#apri-tip .bx{pointer-events:auto;background:#FFFDF8;border:1.5px solid #E2C27A;border-radius:18px 18px 18px 6px;box-shadow:0 14px 36px rgba(20,40,30,.22);padding:14px 16px 12px;font:14.5px/1.45 var(--f-body,system-ui,sans-serif);color:#26302B;position:relative}"
-    + "#apri-tip .k{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#C98A1E;font-weight:700}#apri-tip b{display:block;font-size:16.5px;color:#1D5545;margin:3px 0 2px}"
-    + "#apri-tip .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}#apri-tip .go{background:#1D5545;color:#F7F3EA;border:0;border-radius:999px;padding:8px 16px;font:700 14px inherit;font-family:inherit;cursor:pointer}"
-    + "#apri-tip .lt{background:none;border:0;color:#4F5D56;font:600 13.5px inherit;font-family:inherit;cursor:pointer;padding:6px 4px}#apri-tip .nv{margin-left:auto;font-size:12px;color:#8A938D}"
-    + "#apri-tip .x{position:absolute;top:6px;right:8px;background:none;border:0;font-size:18px;line-height:1;color:#8A938D;cursor:pointer;padding:4px}"
-    + "@media (max-width:560px){#apri-tip{left:8px;bottom:84px}#apri-tip img{width:74px}}@media (prefers-reduced-motion:reduce){#apri-tip{transition:none}}";
-  function show(tp) { var T = TX[lang()], W = T[tp.id]; if (!W) { return; }
-    if (!document.getElementById("apri-tip-css")) { var st = document.createElement("style"); st.id = "apri-tip-css"; st.textContent = css; document.head.appendChild(st); }
-    var d = document.createElement("div"); d.id = "apri-tip"; d.setAttribute("role", "status");
-    d.innerHTML = '<img src="/img/a478e8b679045ec0e4be7aae32b0e96d.webp" alt=""><div class="bx"><button type="button" class="x" aria-label="' + T.later + '">×</button><div class="k">' + T.hi + '</div><b>' + W[0] + '</b><div>' + W[1] + '</div><div class="r"><button type="button" class="go">' + W[2] + '</button><button type="button" class="lt">' + T.later + '</button><button type="button" class="lt nv">' + T.never + '</button></div></div>';
-    document.body.appendChild(d); requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("on"); }); });
-    function close(v) { ST[tp.id] = v; save(); d.classList.remove("on"); setTimeout(function () { d.remove(); }, 700); }
-    d.querySelector(".go").addEventListener("click", function () { var done = tp.go(); close(done ? "x" : Date.now() + 864e5); });
-    d.querySelector(".x").addEventListener("click", function () { close(Date.now() + 3 * 864e5); });
-    d.querySelectorAll(".lt")[0].addEventListener("click", function () { close(Date.now() + 3 * 864e5); });
-    d.querySelector(".nv").addEventListener("click", function () { close("x"); });
-  }
-  var tries = 0, iv = setInterval(function () { tries++; if (!J("noa-user", null)) { if (tries > 20) { clearInterval(iv); } return; }
-    if (document.querySelector(".nofa-gate, #nofa-gate") || !document.querySelector("button.wa-nav")) { if (tries > 40) { clearInterval(iv); } return; }
-    if (tries < 5 && !(window.__nofaRP && window.__nofaRP.ld === 2)) { return; }
-    clearInterval(iv); try { if (sessionStorage.getItem("noa-apri-tip-shown")) { return; } sessionStorage.setItem("noa-apri-tip-shown", "1"); } catch (e) {}
-    var L = tips(); if (L.length) { show(L[0]); } }, 1000);
+  TX.ru = TX.en; TX.es = TX.en;
+  function done(id) { try { return (J("noa-apri-done", {}) || {})[id]; } catch (e) { return false; } }
+  function mark(id) { try { var o = J("noa-apri-done", {}) || {}; o[id] = 1; localStorage.setItem("noa-apri-done", JSON.stringify(o)); } catch (e) {} }
+  window.NOFA_APRI_TIPS = function (kind, lang) { if (kind !== "biz") { return []; } var T = TX[lang] || TX.en, a = acct(), miss = [], rest = [];
+    function add(id, need) { var w = T[id]; if (!w) { return; } (need ? miss : rest).push([w[0], w[1], "#apri-" + id]); }
+    add("inv", !a.invEmail);
+    if (window.Notification && Notification.permission !== "denied") { add("push", Notification.permission === "default"); }
+    var R = window.__nofaRP; add("rep", !!(R && R.ld === 2 && !R.on.m && !R.on.y));
+    add("team", false); add("loc", false); add("store", !a.permit);
+    if (!inApp()) { add("app", false); } if (!done("vcf")) { add("vcf", false); }
+    return miss.concat(rest); };
+  function focusInv() { var f = Array.prototype.filter.call(document.querySelectorAll("input"), function (x) { return /invoice|ինվոյս|հաշիվ|счет|factur/i.test(((x.closest("label") || x.parentNode || {}).textContent || "") + (x.placeholder || "")); })[0]; if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); try { f.focus({ preventScroll: true }); } catch (e) {} } }
+  var ACT = { inv: function () { nav("⚙️"); setTimeout(focusInv, 700); }, push: function () { try { var p = Notification.requestPermission(); if (p && p.then) { p.then(function () {}); } } catch (e) {} },
+    rep: function () { nav("📈") || nav("📊"); }, team: function () { nav("👥"); }, loc: function () { nav("📍"); }, store: function () { nav("🏪"); },
+    app: function () { window.open(iOS ? AS : GP, "_blank", "noopener"); }, vcf: function () { mark("vcf"); var l = String(J("noa-lang", "hy") || "hy"); location.href = "/nectar-" + (l === "hy" ? "hy" : "en") + ".vcf"; } };
+  document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#apri-"]'); if (!a) { return; } e.preventDefault(); var id = a.getAttribute("href").slice(6); if (ACT[id]) { ACT[id](); } }, true);
 })();</script>
 </body>
 </html>
