@@ -154,6 +154,26 @@ function stock_out($db, $ref, $items) {
   return true;
 }
 // phone orders saved on the cost page → take their goods out (server side, so no page has to stay open)
+// A store's phone orders (cost sheet calls, type "w") become its order history on the partner page (Recent orders,
+// Reorder, spending). Idempotent: one order no per call (NofA-T-xxxxxx); calls added later are added on the next run.
+function ws_hist_import($db, $em, $names, &$rec = null) {
+  $nrm = function ($x) { return preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $x)); }; $W = [];
+  foreach ((array) $names as $nm) { $w = $nrm($nm); if ($w !== '') { $W[$w] = 1; } } if (!$W || $em === '') { return 0; }
+  $cv = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($cv['prod'] ?? []);
+  foreach ((array) ($cv['cprof'] ?? []) as $ck => $q) { if (is_array($q) && substr((string) $ck, -2) === '|w' && strtolower((string) ($q['em'] ?? '')) === strtolower($em)) { $W[$nrm(substr((string) $ck, 0, -2))] = 1; } }
+  $SI = ['gata' => 0, 'khash' => 1, 'khbroth' => 2, 'khset' => 3, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10];
+  $ok0 = 'noa-ws-orders|' . $em; $RO = json_decode((kv_get($db, $ok0) ?: ['v' => '[]'])['v'], true) ?: []; $have = []; foreach ($RO as $o0) { if (is_array($o0)) { $have[(string) ($o0['no'] ?? '')] = 1; } }
+  $imp = 0; $cprofKey = null; foreach ((array) ($cv['cprof'] ?? []) as $ck => $q) { if (substr((string) $ck, -2) === '|w' && isset($W[$nrm(substr((string) $ck, 0, -2))])) { $cprofKey = $ck; } }
+  foreach ((array) ($cv['calls'] ?? []) as $c) { if (!is_array($c) || ($c['type'] ?? '') !== 'w' || !isset($W[$nrm($c['name'] ?? '')])) { continue; }
+    $no = 'NofA-T-' . strtoupper(substr(md5((string) ($c['id'] ?? json_encode($c))), 0, 6)); if (isset($have[$no])) { continue; }
+    $items = []; $tot = 0; $allPcs = true; foreach ((array) ($c['lines'] ?? []) as $l) { $pr = $PR[(int) ($l[0] ?? -1)] ?? null; if (!is_array($pr)) { continue; } $pcs = ((int) ($l[1] ?? 0)) === 1; if (!$pcs) { $allPcs = false; } $q = (float) ($l[2] ?? 0); $u = isset($l[3]) && $l[3] !== null ? (float) $l[3] : (float) (($pr['pr'] ?? [])[2 + ($pcs ? 1 : 0)] ?? 0); $tot += $q * $u; $si = $SI[(string) ($pr['id'] ?? '')] ?? null; if ($si !== null) { $items[] = [$si, $q]; } }
+    if (!$items) { continue; } $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
+    if (is_array($rec)) { if (empty($rec['phone']) && !empty($c['phone'])) { $rec['phone'] = mb_substr((string) $c['phone'], 0, 40); } if (empty($rec['addr']) && !empty($c['addr'])) { $rec['addr'] = mb_substr((string) $c['addr'], 0, 160); } }
+    $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => !empty($c['past']) || substr($iso, 0, 10) < gmdate('Y-m-d') ? 2 : 1, 'ap' => 'approved', 'paid' => !empty($c['paid']), 'pm' => !empty($c['paid']) ? (string) ($c['pm'] ?? 'Paid') : 'Invoice', 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = 1; $imp++; }
+  if ($imp) { usort($RO, function ($x, $y) { return strcmp((string) ($x['date'] ?? ''), (string) ($y['date'] ?? '')); }); kv_put($db, $ok0, json_encode($RO, JSON_UNESCAPED_UNICODE)); }
+  if ($cprofKey && strtolower((string) ($cv['cprof'][$cprofKey]['em'] ?? '')) !== strtolower($em)) { $cv['cprof'][$cprofKey]['em'] = $em; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
+  return $imp;
+}
 function stock_from_calls($db) {
   $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []);
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
@@ -162,6 +182,9 @@ function stock_from_calls($db) {
     if (isset($D['call:' . $id])) { continue; } $it = [];
     foreach ((array) ($c['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; $pid = is_array($p) ? (string) ($p['id'] ?? '') : ''; if (!isset($SL[$pid])) { continue; } $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l[1] ?? 0)) === 1 ? [$SL[$pid], 0, $q] : [$SL[$pid], $q, 0]; }
     if ($it && stock_out($db, 'call:' . $id, $it)) { $n++; stock_log($db, 'call:' . $id, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
+  // every wholesale store with a real email gets its phone orders in its order history at once (not only when it opens its page)
+  try { foreach ((array) (json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []) as $ak => $ar) { $ae = strtolower((string) ($ar['email'] ?? ''));
+    if (is_array($ar) && (substr((string) $ak, -4) === '|biz' || ($ar['type'] ?? '') === 'biz') && $ae !== '' && strpos($ae, '.pending@') === false && $ae !== 'demo') { ws_hist_import($db, $ae, [$ar['importedFrom'] ?? '', $ar['biz'] ?? '']); } } } catch (Throwable $e) {}
   return $n;
 }
 // website orders (retail paid orders, approved wholesale orders) → take their goods out. Orders that existed before this was switched on are only marked, never taken.
@@ -264,21 +287,7 @@ function cinvite_do($db, $b, $https) {
           : '<p style="margin:0 0 12px;font-size:16px">Hello' . ($who !== '' ? ' ' . mail_esc($who) : '') . ',</p><p style="margin:0 0 14px"><b>Nectar of Armenia</b> has created a ' . ($ty === 'biz' ? 'wholesale partner' : 'personal') . ' account for you. There you can see all your purchases, invoices and documents, and place orders.</p><p style="margin:0">Press the button, choose your password and the account is yours. The link works for 14 days.</p>' . $btn . '<p style="font-size:12.5px;color:#7A817C;margin:18px 0 0">Questions? Call +1 (515) 588-5555.</p>';
         $sent = smtp_send($m, $em, $hy ? 'Ձեր էջը Nectar of Armenia-ում պատրաստ է' : 'Your Nectar of Armenia account is ready', mail_tpl($hy ? 'Բարի գալուստ 🌿' : 'Welcome 🌿', $inner, $hy ? 'hy' : 'en'), $merr); if (!$sent) { usleep(1500000); $merr = ''; $sent = smtp_send($m, $em, $hy ? 'Ձեր էջը Nectar of Armenia-ում պատրաստ է' : 'Your Nectar of Armenia account is ready', mail_tpl($hy ? 'Բարի գալուստ 🌿' : 'Welcome 🌿', $inner, $hy ? 'hy' : 'en'), $merr); } if ($sent) { $rec['invSentAt'] = gmdate('c'); } } else { $merr = 'nomail'; } } }
     $imp = 0; $impName = trim((string) ($b['importName'] ?? ''));
-    if ($ty === 'biz' && $impName !== '') { // previous phone orders of this store (cost sheet) become the store's order history
-      $nrm = function ($x) { return preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $x)); }; $want = $nrm($impName);
-      $cv = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($cv['prod'] ?? []);
-      $SI = ['gata' => 0, 'khash' => 1, 'khbroth' => 2, 'khset' => 3, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10];
-      $ok0 = 'noa-ws-orders|' . $em; $RO = json_decode((kv_get($db, $ok0) ?: ['v' => '[]'])['v'], true) ?: []; $have = []; foreach ($RO as $o0) { if (is_array($o0)) { $have[(string) ($o0['no'] ?? '')] = 1; } }
-      $cprofKey = null; foreach ((array) ($cv['cprof'] ?? []) as $ck => $q) { if (substr((string) $ck, -2) === '|w' && $nrm(substr((string) $ck, 0, -2)) === $want) { $cprofKey = $ck; } }
-      foreach ((array) ($cv['calls'] ?? []) as $c) { if (!is_array($c) || ($c['type'] ?? '') !== 'w' || $nrm($c['name'] ?? '') !== $want) { continue; }
-        $no = 'NofA-T-' . strtoupper(substr(md5((string) ($c['id'] ?? json_encode($c))), 0, 6)); if (isset($have[$no])) { continue; }
-        $items = []; $tot = 0; $allPcs = true; foreach ((array) ($c['lines'] ?? []) as $l) { $pr = $PR[(int) ($l[0] ?? -1)] ?? null; if (!is_array($pr)) { continue; } $pcs = ((int) ($l[1] ?? 0)) === 1; if (!$pcs) { $allPcs = false; } $q = (float) ($l[2] ?? 0); $u = isset($l[3]) && $l[3] !== null ? (float) $l[3] : (float) (($pr['pr'] ?? [])[2 + ($pcs ? 1 : 0)] ?? 0); $tot += $q * $u; $si = $SI[(string) ($pr['id'] ?? '')] ?? null; if ($si !== null) { $items[] = [$si, $q]; } }
-        if (!$items) { continue; } $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
-        if (empty($rec['phone']) && !empty($c['phone'])) { $rec['phone'] = mb_substr((string) $c['phone'], 0, 40); } if (empty($rec['addr']) && !empty($c['addr'])) { $rec['addr'] = mb_substr((string) $c['addr'], 0, 160); }
-        $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => !empty($c['past']) ? 2 : 1, 'ap' => 'approved', 'paid' => !empty($c['paid']), 'pm' => !empty($c['paid']) ? (string) ($c['pm'] ?? 'Paid') : 'Invoice', 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = 1; $imp++; }
-      if ($imp) { usort($RO, function ($x, $y) { return strcmp((string) ($x['date'] ?? ''), (string) ($y['date'] ?? '')); }); kv_put($db, $ok0, json_encode($RO, JSON_UNESCAPED_UNICODE)); }
-      if ($cprofKey) { $cv['cprof'][$cprofKey]['em'] = $em; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
-      $rec['importedFrom'] = $impName; }
+    if ($ty === 'biz' && $impName !== '') { $imp = ws_hist_import($db, $em, [$impName], $rec); $rec['importedFrom'] = $impName; }
     $A[$key] = $rec; kv_put($db, 'noa-accounts', json_encode($A, JSON_UNESCAPED_UNICODE));
     return ['ok' => true, 'key' => $key, 'acct' => $rec, 'imported' => $imp, 'has' => $has, 'link' => $link, 'sent' => $sent, 'merr' => $sent ? '' : (string) $merr];
 }
@@ -1375,6 +1384,7 @@ switch ($a) {
     $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
     $mine = []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower($rec['email'] ?? '') === $em) { if (!isset($rec['tok']) || !hash_equals((string) $rec['tok'], $tok)) { continue; } $mine[$key] = $rec; } }
     if (!$mine) { out(['ok' => true, 'pending' => true]); }
+    try { foreach ($mine as $mk => $mr) { if (substr((string) $mk, -4) === '|biz' || ($mr['type'] ?? '') === 'biz') { ws_hist_import($db, $em, [$mr['importedFrom'] ?? '', $mr['biz'] ?? '']); } } } catch (Throwable $e) {} // older phone orders → order history
     $keys = []; foreach (['noa-ws-orders|' . $em, 'noa-chat|' . $em, 'noa-chat|retail:' . $em, 'noa-members|' . $em, 'noa-deposit|' . $em, 'noa-depsign|' . $em, 'noa-rewards|' . $em, 'noa-invites|' . $em] as $k) { $r = kv_get($db, $k); if ($r) { $keys[$k] = $r['v']; } }
     $cks = []; foreach ($mine as $key => $rec) { $w = (substr($key, -4) === '|biz'); $nm = $w ? ($rec['biz'] ?? '') : trim(($rec['first'] ?? '') . ' ' . ($rec['last'] ?? '')); $cks[] = preg_replace('/[^a-z0-9\x{0531}-\x{0587}]+/u', '', mb_strtolower($nm)) . '|' . ($w ? 'w' : 'r'); }
     $inv = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $list = [];
