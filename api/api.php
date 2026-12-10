@@ -1385,9 +1385,10 @@ switch ($a) {
     $ret = $A[$hit]; unset($ret['tok'], $ret['pwh'], $ret['pw']); out(['ok' => true, 'acct' => $ret]);
   case 'my': // customer: own data, verified by email + token
     $b = body(); $em = strtolower((string) ($b['em'] ?? '')); $tok = (string) ($b['tok'] ?? '');
-    if ($em === '' || strlen($tok) < 16) { out(['ok' => false, 'err' => 'auth'], 401); }
+    if ($em === '' || (strlen($tok) < 16 && !($isAdmin && !empty($b['viewas'])))) { out(['ok' => false, 'err' => 'auth'], 401); }
     $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
-    $mine = []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower($rec['email'] ?? '') === $em) { if (!isset($rec['tok']) || !hash_equals((string) $rec['tok'], $tok)) { continue; } $mine[$key] = $rec; } }
+    $va = $isAdmin && !empty($b['viewas']); // admin "see it as the customer" (read-only on the page): no customer token needed
+    $mine = []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower($rec['email'] ?? '') === $em) { if (!$va && (!isset($rec['tok']) || !hash_equals((string) $rec['tok'], $tok))) { continue; } $mine[$key] = $rec; } }
     if (!$mine) { out(['ok' => true, 'pending' => true]); }
     try { foreach ($mine as $mk => $mr) { if (substr((string) $mk, -4) === '|biz' || ($mr['type'] ?? '') === 'biz') { ws_hist_import($db, $em, [$mr['importedFrom'] ?? '', $mr['biz'] ?? '']); } } } catch (Throwable $e) {} // older phone orders → order history
     $keys = []; foreach (['noa-ws-orders|' . $em, 'noa-chat|' . $em, 'noa-chat|retail:' . $em, 'noa-members|' . $em, 'noa-deposit|' . $em, 'noa-depsign|' . $em, 'noa-rewards|' . $em, 'noa-invites|' . $em] as $k) { $r = kv_get($db, $k); if ($r) { $keys[$k] = $r['v']; } }

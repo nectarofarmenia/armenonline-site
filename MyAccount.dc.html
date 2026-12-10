@@ -15,7 +15,12 @@
   P.removeItem = function (k) { if (this === LSo) { delete ov[k]; del[k] = 1; return; } return r.call(this, k); };
   var READ = { pub: 1, my: 1, all: 1, ping: 1, my_dlv: 1, ads_cfg: 1, cpush_key: 1 };
   function act(u) { var x = /api\.php\?a=([a-z_]+)/.exec(String(u || "")); return x ? x[1] : null; }
-  var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u); if (a && !READ[a]) { return Promise.resolve(new Response(JSON.stringify({ ok: false, err: "viewas" }), { headers: { "Content-Type": "application/json" } })); } return of.apply(this, arguments); };
+  /* fresh data from the server (the admin session may read this customer's data), so the page shows what the customer sees now */
+  try { var xq = new XMLHttpRequest(); xq.open("POST", "api/api.php?a=my", false); xq.setRequestHeader("Content-Type", "application/json"); xq.send(JSON.stringify({ em: String(acc.email).toLowerCase(), tok: "", viewas: 1 }));
+    var jr = JSON.parse(xq.responseText || "{}"); if (jr && jr.ok && jr.keys) { for (var kk in jr.keys) { if (Object.prototype.hasOwnProperty.call(jr.keys, kk)) { ov[kk] = String(jr.keys[kk]); } } } } catch (e) {}
+  var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u); if (a && !READ[a]) { return Promise.resolve(new Response(JSON.stringify({ ok: false, err: "viewas" }), { headers: { "Content-Type": "application/json" } })); }
+    if (a === "my" && o && typeof o.body === "string") { try { var bb = JSON.parse(o.body); bb.viewas = 1; bb.em = String(acc.email).toLowerCase(); o = Object.assign({}, o, { body: JSON.stringify(bb) }); return of.call(this, u, o); } catch (e) {} }
+    return of.apply(this, arguments); };
   var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (mm, u) { this.__va = act(u); return xo.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function () { if (this.__va && !READ[this.__va]) { return; } return xs.apply(this, arguments); };
