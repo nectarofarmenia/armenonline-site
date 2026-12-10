@@ -42,6 +42,7 @@ if (!kv_get($db, '__mig_pel3')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? 
   kv_put($db, '__mig_pel3', '1'); }
 
 try { if (!kv_get($db, '__stk_site_seed')) { stock_from_site($db); } } catch (Throwable $e) {}
+if (!kv_get($db, '__mig_wshist1')) { kv_put($db, '__mig_wshist1', '1'); try { ws_hist_all($db); } catch (Throwable $e) {} }
 if (!kv_get($db, '__mig_stk_calls1')) { kv_put($db, '__mig_stk_calls1', '1'); try { stock_from_calls($db); } catch (Throwable $e) {} }
 if (!kv_get($db, '__mig_ga1')) { kv_put($db, '__mig_ga1', '1'); try { $c0 = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($c0['ga'])) { $c0['ga'] = 'G-Q45C7456ZS'; kv_put($db, '__ads', json_encode($c0)); } } catch (Throwable $e) {} }
 if (!kv_get($db, '__mig_pixel1')) { kv_put($db, '__mig_pixel1', '1'); try { $c0 = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($c0['pixel'])) { $c0['pixel'] = '1907536647068672'; kv_put($db, '__ads', json_encode($c0)); } } catch (Throwable $e) {} }
@@ -174,6 +175,9 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
   if ($cprofKey && strtolower((string) ($cv['cprof'][$cprofKey]['em'] ?? '')) !== strtolower($em)) { $cv['cprof'][$cprofKey]['em'] = $em; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   return $imp;
 }
+// every wholesale store (also those still waiting for a real email: their orders move with the email later) gets its phone orders as history
+function ws_hist_all($db) { $n = 0; try { foreach ((array) (json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []) as $ak => $ar) { $ae = strtolower((string) ($ar['email'] ?? ''));
+    if (is_array($ar) && (substr((string) $ak, -4) === '|biz' || ($ar['type'] ?? '') === 'biz') && $ae !== '' && $ae !== 'demo') { $n += ws_hist_import($db, $ae, [$ar['importedFrom'] ?? '', $ar['biz'] ?? '']); } } } catch (Throwable $e) {} return $n; }
 function stock_from_calls($db) {
   $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []);
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
@@ -183,8 +187,7 @@ function stock_from_calls($db) {
     foreach ((array) ($c['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; $pid = is_array($p) ? (string) ($p['id'] ?? '') : ''; if (!isset($SL[$pid])) { continue; } $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l[1] ?? 0)) === 1 ? [$SL[$pid], 0, $q] : [$SL[$pid], $q, 0]; }
     if ($it && stock_out($db, 'call:' . $id, $it)) { $n++; stock_log($db, 'call:' . $id, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
   // every wholesale store with a real email gets its phone orders in its order history at once (not only when it opens its page)
-  try { foreach ((array) (json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []) as $ak => $ar) { $ae = strtolower((string) ($ar['email'] ?? ''));
-    if (is_array($ar) && (substr((string) $ak, -4) === '|biz' || ($ar['type'] ?? '') === 'biz') && $ae !== '' && strpos($ae, '.pending@') === false && $ae !== 'demo') { ws_hist_import($db, $ae, [$ar['importedFrom'] ?? '', $ar['biz'] ?? '']); } } } catch (Throwable $e) {}
+  ws_hist_all($db);
   return $n;
 }
 // website orders (retail paid orders, approved wholesale orders) → take their goods out. Orders that existed before this was switched on are only marked, never taken.
