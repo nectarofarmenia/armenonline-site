@@ -18,6 +18,15 @@ if ($a === 'ping') { $d = []; if (!empty($_GET['diag']) && $cfg) { $P = nofa_cfg
 if (!$cfg) { out(['ok' => false, 'err' => 'not_configured'], 503); }
 try { $db = nofa_db(); } catch (Exception $e) { out(['ok' => false, 'err' => 'db'], 503); }
 $isAdmin = !empty($_SESSION['nofa_admin']);
+// Admin stays signed in on this device until "Sign out" (Armen): the PHP session can be cleared by the host after a while, so a
+// long-lived random device token (cookie NOFAADM, httponly, only its sha256 is stored) signs the admin back in by itself.
+function adm_tok_set($db) { $t = bin2hex(random_bytes(32)); $T = json_decode((kv_get($db, '__admtok') ?: ['v' => '[]'])['v'], true) ?: [];
+  $T[] = ['h' => hash('sha256', $t), 'at' => now_ms(), 'ua' => substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 80)]; kv_put($db, '__admtok', json_encode(array_slice($T, -12)));
+  setcookie('NOFAADM', $t, ['expires' => time() + 60 * 60 * 24 * 400, 'path' => '/', 'secure' => $GLOBALS['https'], 'httponly' => true, 'samesite' => 'Lax']); }
+function adm_tok_drop($db, $all = false) { $c = (string) ($_COOKIE['NOFAADM'] ?? ''); $T = $all ? [] : array_values(array_filter(json_decode((kv_get($db, '__admtok') ?: ['v' => '[]'])['v'], true) ?: [], function ($x) use ($c) { return $c === '' || !hash_equals((string) ($x['h'] ?? ''), hash('sha256', $c)); }));
+  kv_put($db, '__admtok', json_encode($T)); setcookie('NOFAADM', '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $GLOBALS['https'], 'httponly' => true, 'samesite' => 'Lax']); }
+if (!$isAdmin && !empty($_COOKIE['NOFAADM']) && strlen((string) $_COOKIE['NOFAADM']) === 64) { $ch = hash('sha256', (string) $_COOKIE['NOFAADM']);
+  foreach (json_decode((kv_get($db, '__admtok') ?: ['v' => '[]'])['v'], true) ?: [] as $x) { if (hash_equals((string) ($x['h'] ?? ''), $ch)) { session_regenerate_id(true); $_SESSION['nofa_admin'] = 1; $isAdmin = true; break; } } }
 if (!kv_get($db, '__mig_bot2')) { kv_put($db, '__mig_bot2', '1'); try { $mr = kv_get($db, '__stats|2026-11'); $M = $mr ? (json_decode($mr['v'], true) ?: null) : null;
   if (is_array($M) && !empty($M['d'])) { $sv = 0; foreach ($M['d'] as $dd) { $sv += (int) ($dd['v'] ?? 0); } $real = (int) ($M['v'] ?? 0);
     if ($sv > $real && $sv > 0) { $f = $real / $sv; $su = 0; foreach ($M['d'] as $k => $dd) { $M['d'][$k] = ['v' => (int) round(($dd['v'] ?? 0) * $f), 'u' => (int) round(($dd['u'] ?? 0) * $f)]; $su += $M['d'][$k]['u']; }
@@ -660,7 +669,7 @@ switch ($a) {
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $fk = '__alfail|' . $ip; $fr = kv_get($db, $fk); $fv = $fr ? (json_decode($fr['v'], true) ?: []) : [];
     $fv = array_values(array_filter((array) $fv, function ($t) { return $t > now_ms() - 900000; })); if (count($fv) >= 8) { sec_log($db, 'admin_login_blocked'); out(['ok' => false, 'err' => 'rate'], 429); }
     $apw = kv_get($db, '__adminpw'); $okpw = $pw !== '' && (password_verify($pw, (string) ($cfg['admin_hash'] ?? '')) || ($apw && password_verify($pw, (string) $apw['v'])));
-    if ($okpw) { session_regenerate_id(true); $_SESSION['nofa_admin'] = 1; if ($fv) { kv_put($db, $fk, '[]'); } out(['ok' => true]); }
+    if ($okpw) { session_regenerate_id(true); $_SESSION['nofa_admin'] = 1; if ($fv) { kv_put($db, $fk, '[]'); } adm_tok_set($db); out(['ok' => true]); }
     $fv[] = now_ms(); kv_put($db, $fk, json_encode($fv)); sec_log($db, 'admin_login_fail', 5); sleep(1); out(['ok' => false, 'err' => 'bad_password'], 401);
   case 'cpw_set': // customer: set or change the account password (needs the account token)
     $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $tok = (string) ($b['tok'] ?? ''); $pw = (string) ($b['pw'] ?? '');
@@ -728,7 +737,7 @@ switch ($a) {
     $b = body(); $tok = (string) ($b['tok'] ?? ''); $pw = (string) ($b['pw'] ?? ''); $r = kv_get($db, '__adminrst'); $v = $r ? (json_decode($r['v'], true) ?: []) : [];
     if ($tok === '' || empty($v['h']) || (int) ($v['exp'] ?? 0) < now_ms() || !hash_equals((string) $v['h'], hash('sha256', $tok))) { sleep(1); out(['ok' => false, 'err' => 'token'], 400); }
     if (strlen($pw) < 8) { out(['ok' => false, 'err' => 'short'], 400); }
-    kv_put($db, '__adminpw', password_hash($pw, PASSWORD_DEFAULT)); kv_put($db, '__adminrst', '{}');
+    kv_put($db, '__adminpw', password_hash($pw, PASSWORD_DEFAULT)); kv_put($db, '__adminrst', '{}'); kv_put($db, '__admtok', '[]'); // new password: other devices must sign in again
     session_regenerate_id(true); $_SESSION['nofa_admin'] = 1; out(['ok' => true]);
   case 'push_key': // admin: VAPID public key for subscribing this device
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $v = vapid_keys($db); out(['ok' => (bool) $v, 'key' => $v ? $v['pub'] : '']);
@@ -810,9 +819,9 @@ switch ($a) {
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 403); }
     $b = body(); $pw = (string) ($b['pw'] ?? '');
     if (strlen($pw) < 8) { out(['ok' => false, 'err' => 'short'], 400); }
-    kv_put($db, '__adminpw', password_hash($pw, PASSWORD_DEFAULT)); out(['ok' => true]);
+    kv_put($db, '__adminpw', password_hash($pw, PASSWORD_DEFAULT)); kv_put($db, '__admtok', '[]'); adm_tok_set($db); out(['ok' => true]);
   case 'logout':
-    $_SESSION = []; session_destroy(); out(['ok' => true]);
+    adm_tok_drop($db); $_SESSION = []; session_destroy(); out(['ok' => true]);
   case 'hit': // public: one page view for visitor statistics (aggregated by month; no IPs or personal data kept)
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''); if ($ua === '' || preg_match('/bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|python|curl|wget/i', $ua)) { out(['ok' => true]); }
     $b = body(); $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $hk = '__hitr|' . substr(hash('sha256', $ip), 0, 16); $hr = kv_get($db, $hk); $hv = $hr ? (json_decode($hr['v'], true) ?: []) : [];
