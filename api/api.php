@@ -315,27 +315,29 @@ function cust_rec($db, $em, $type, $tok) {
   if ($em === '' || strlen($tok) < 16) { return null; }
   $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
   foreach ($A as $key => $rec) { $kt = substr((string) $key, -4) === '|biz' ? 'biz' : ((isset($rec['type']) && $rec['type'] === 'biz') ? 'biz' : 'retail'); if (is_array($rec) && strtolower($rec['email'] ?? '') === $em && $kt === $type && isset($rec['tok']) && hash_equals((string) $rec['tok'], $tok)) { return [$em . '|' . $type, $rec]; } }
+  if ($type === 'biz') { $mt = mem_by_tok($db, $tok); if ($mt && $mt[0] === $em) { foreach ($A as $key => $rec) { if (is_array($rec) && strtolower($rec['email'] ?? '') === $em && (substr((string) $key, -4) === '|biz' || ($rec['type'] ?? '') === 'biz')) { $rec['tok'] = $tok; $rec['mem'] = mem_info($mt[1]); return [$em . '|biz', $rec]; } } } } // a team member acting in the owner's store
   return null;
 }
 // store orders sent by the customer go straight into the server copy (same rules as the admin page's wsMergeIn),
 // so a new order, an accepted proposal, a cancel or a Zelle/ACH "sent" works without the admin page being open
-function ws_merge_in($cur, $inc) {
+function ws_merge_in($cur, $inc, $perm = null) { // $perm: a team member's {o, p}; null = the owner
   $L = is_array($cur) ? array_values($cur) : []; $idx = []; $by = function ($x) { return (string) (is_array($x) ? ($x['no'] ?? ($x['id'] ?? json_encode($x))) : json_encode($x)); };
   foreach ($L as $i => $x) { $idx[$by($x)] = $i; } $ch = 0; $now = gmdate('Y-m-d\TH:i:s\Z');
   foreach ((array) $inc as $x) { if (!is_array($x) || !empty($x['imported'])) { continue; } $k = $by($x);
-    if (!isset($idx[$k])) { $n = $x; foreach (['paid', 'chargedAt', 'deliveredAt', 'doneAt', 'roadAt', 'paidAt', 'paidBy'] as $f) { unset($n[$f]); } if ((int) ($n['st'] ?? 0) !== 3) { $n['st'] = 0; } $n['viaSrv'] = 1; $idx[$k] = count($L); $L[] = $n; $ch++; continue; }
+    if (!isset($idx[$k])) { if ($perm && empty($perm['o'])) { continue; } $n = $x; if ($perm && empty($perm['p'])) { $n['await'] = true; $n['st'] = 3; foreach (['ap', 'auto', 'decidedAt', 'payDue', 'payProc', 'zelleAt', 'zelleFrom', 'rush'] as $f) { unset($n[$f]); } $n['pm'] = 'Invoice'; } /* no pay right: the order waits for the owner/manager */ foreach (['paid', 'chargedAt', 'deliveredAt', 'doneAt', 'roadAt', 'paidAt', 'paidBy'] as $f) { unset($n[$f]); } if ((int) ($n['st'] ?? 0) !== 3) { $n['st'] = 0; } $n['viaSrv'] = 1; $idx[$k] = count($L); $L[] = $n; $ch++; continue; }
     $o = is_array($L[$idx[$k]]) ? $L[$idx[$k]] : []; $lu = (float) ($o['u'] ?? 0); $iu = (float) ($x['u'] ?? 0); if ($iu <= $lu) { continue; } $p = []; $st0 = (int) ($o['st'] ?? 0); $oap = (string) ($o['ap'] ?? '');
-    if (($x['ap'] ?? '') === 'cancelled' && $oap !== 'cancelled' && $oap !== 'rejected' && empty($o['paid']) && ($st0 === 0 || $st0 === 3)) { $p['ap'] = 'cancelled'; $p['payDue'] = false; $p['cancelledAt'] = (string) ($x['cancelledAt'] ?? $now); $p['cancelledBy'] = mb_substr((string) ($x['cancelledBy'] ?? 'store'), 0, 80); }
-    elseif (($x['ap'] ?? '') === 'approved' && $oap === 'proposed') { $p['ap'] = 'approved'; $p['date'] = $o['pd'] ?? ($x['date'] ?? ''); $p['acceptedAt'] = (string) ($x['acceptedAt'] ?? $now); }
-    elseif (!empty($o['await']) && array_key_exists('await', $x) && $x['await'] === false) { $p['await'] = false; $p['st'] = 0; $p['ap'] = 'pending'; foreach (['pm', 'reqDate'] as $f) { if (isset($x[$f])) { $p[$f] = $x[$f]; } } }
-    if (empty($o['paid']) && $oap !== 'cancelled' && ($p['ap'] ?? '') !== 'cancelled' && !empty($x['payProc']) && empty($o['payProc']) && in_array($x['pm'] ?? '', ['Zelle', 'ACH'], true)) { $p['payProc'] = true; $p['pm'] = $x['pm']; if (!empty($x['zelleAt'])) { $p['zelleAt'] = $x['zelleAt']; } if (isset($x['zelleFrom'])) { $p['zelleFrom'] = mb_substr((string) $x['zelleFrom'], 0, 120); } }
+    $canO = !$perm || !empty($perm['o']) || !empty($perm['p']); $canP = !$perm || !empty($perm['p']);
+    if ($canO && ($x['ap'] ?? '') === 'cancelled' && $oap !== 'cancelled' && $oap !== 'rejected' && empty($o['paid']) && ($st0 === 0 || $st0 === 3)) { $p['ap'] = 'cancelled'; $p['payDue'] = false; $p['cancelledAt'] = (string) ($x['cancelledAt'] ?? $now); $p['cancelledBy'] = mb_substr((string) ($x['cancelledBy'] ?? 'store'), 0, 80); }
+    elseif ($canO && ($x['ap'] ?? '') === 'approved' && $oap === 'proposed') { $p['ap'] = 'approved'; $p['date'] = $o['pd'] ?? ($x['date'] ?? ''); $p['acceptedAt'] = (string) ($x['acceptedAt'] ?? $now); }
+    elseif ($canP && !empty($o['await']) && array_key_exists('await', $x) && $x['await'] === false) { $p['await'] = false; $p['st'] = 0; $p['ap'] = 'pending'; foreach (['pm', 'reqDate'] as $f) { if (isset($x[$f])) { $p[$f] = $x[$f]; } } }
+    if ($canP && empty($o['paid']) && $oap !== 'cancelled' && ($p['ap'] ?? '') !== 'cancelled' && !empty($x['payProc']) && empty($o['payProc']) && in_array($x['pm'] ?? '', ['Zelle', 'ACH'], true)) { $p['payProc'] = true; $p['pm'] = $x['pm']; if (!empty($x['zelleAt'])) { $p['zelleAt'] = $x['zelleAt']; } if (isset($x['zelleFrom'])) { $p['zelleFrom'] = mb_substr((string) $x['zelleFrom'], 0, 120); } }
     if ($p) { $p['u'] = $iu; $L[$idx[$k]] = array_merge($o, $p); $ch++; } }
   return [$L, $ch];
 }
 function ws_submit_apply($db, $em, $tok, $k, $v) {
-  if ($k !== 'noa-ws-orders|' . $em || !cust_rec($db, $em, 'biz', $tok)) { return; }
+  $me = cust_rec($db, $em, 'biz', $tok); if ($k !== 'noa-ws-orders|' . $em || !$me) { return; } $perm = !empty($me[1]['mem']) ? $me[1]['mem'] : null;
   $inc = is_string($v) ? json_decode($v, true) : $v; if (!is_array($inc)) { return; }
-  $cur = json_decode((kv_get($db, $k) ?: ['v' => '[]'])['v'], true) ?: []; list($L, $ch) = ws_merge_in($cur, $inc);
+  $cur = json_decode((kv_get($db, $k) ?: ['v' => '[]'])['v'], true) ?: []; list($L, $ch) = ws_merge_in($cur, $inc, $perm);
   if ($ch) { kv_put($db, $k, json_encode($L, JSON_UNESCAPED_UNICODE)); try { stock_from_site($db); } catch (Throwable $e) {} }
 }
 function ws_put_keep($db, $k, $v) {
@@ -343,6 +345,31 @@ function ws_put_keep($db, $k, $v) {
   foreach ($IN as $x) { if (is_array($x)) { $have[(string) ($x['no'] ?? '')] = 1; } } $add = 0;
   foreach ($CUR as $x) { if (is_array($x) && !empty($x['viaSrv']) && empty($have[(string) ($x['no'] ?? '')]) && strtotime((string) ($x['at'] ?? '')) > time() - 30 * 86400) { $IN[] = $x; $add++; } }
   return $add ? json_encode($IN, JSON_UNESCAPED_UNICODE) : $v;
+}
+// ---- store team members (Armen 2026-12-09): the owner invites people, they join with their own password and act inside the owner's store page within their role ----
+// roles: 1 manager (order + pay), 2 receiver (deliveries only), 3 orderer (orders go to the owner/manager for approval); the owner can switch order (o) / pay (p) per person
+function team_raw($db, $owner) { $L = json_decode((kv_get($db, 'noa-team|' . strtolower($owner)) ?: ['v' => '[]'])['v'], true); return is_array($L) ? array_values(array_filter($L, 'is_array')) : []; }
+function team_save($db, $owner, $L) { kv_put($db, 'noa-team|' . strtolower($owner), json_encode(array_values($L), JSON_UNESCAPED_UNICODE)); }
+function team_perm($m) { $d = [1 => ['o' => true, 'p' => true], 2 => ['o' => false, 'p' => false], 3 => ['o' => true, 'p' => false]][(int) ($m['r'] ?? 3)] ?? ['o' => true, 'p' => false]; if (isset($m['o'])) { $d['o'] = (bool) $m['o']; } if (isset($m['p'])) { $d['p'] = (bool) $m['p']; } if ($d['p']) { $d['o'] = true; } return $d; }
+// the list as the store page uses it: [name, email, role, note, {o,p}, inviteToken, state]; members never see invite tokens
+function team_client($db, $owner, $forMember) { $out = []; foreach (team_raw($db, $owner) as $m) { if (($m['st'] ?? '') === 'removed') { continue; } $pm = team_perm($m); $out[] = [(string) ($m['n'] ?? ''), (string) ($m['e'] ?? ''), (int) ($m['r'] ?? 3), ($m['st'] ?? '') === 'active' ? '' : 'P', $pm, $forMember ? '' : (string) ($m['it'] ?? ''), (string) ($m['st'] ?? 'invited')]; } return $out; }
+function team_drop_login($db, $e) { $r = kv_get($db, '__mpw|' . $e); if ($r) { $v = json_decode($r['v'], true) ?: []; if (!empty($v['tok'])) { $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute(['__mtok|' . $v['tok']]); } $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute(['__mpw|' . $e]); } }
+// a member's token -> [owner email, member record] while the member is still active in the owner's team
+function mem_by_tok($db, $tok) { $tok = preg_replace('/[^a-f0-9]/', '', (string) $tok); if (strlen($tok) < 32) { return null; } $r = kv_get($db, '__mtok|' . $tok); if (!$r) { return null; } $v = json_decode($r['v'], true) ?: []; $ow = strtolower((string) ($v['owner'] ?? '')); $e = strtolower((string) ($v['e'] ?? '')); if ($ow === '' || $e === '') { return null; }
+  foreach (team_raw($db, $ow) as $m) { if (strtolower((string) ($m['e'] ?? '')) === $e && ($m['st'] ?? '') === 'active') { return [$ow, $m]; } } return null; }
+function mem_info($m) { $pm = team_perm($m); return ['e' => strtolower((string) ($m['e'] ?? '')), 'n' => (string) ($m['n'] ?? ''), 'r' => (int) ($m['r'] ?? 3), 'o' => $pm['o'], 'p' => $pm['p']]; }
+function mem_no_pay($me) { if (is_array($me) && !empty($me[1]['mem']) && empty($me[1]['mem']['p'])) { out(['ok' => false, 'err' => 'perm'], 403); } }
+// email the invite link to a new team member (the same link the owner can copy on the Team tab)
+function team_mail($db, $owner, $rec, $m, $hy, $https) {
+  $mc = mail_cfg($db); if (empty($mc['user']) || empty($mc['pass'])) { return false; } $pm = team_perm($m);
+  $d = ['s' => (string) ($rec['biz'] ?? ''), 'o' => trim(($rec['first'] ?? '') . ' ' . ($rec['last'] ?? '')) ?: (string) ($rec['biz'] ?? ''), 'oe' => strtolower($owner), 'n' => (string) ($m['n'] ?? ''), 'e' => (string) ($m['e'] ?? ''), 'r' => (int) ($m['r'] ?? 3), 'p' => $pm, 'l' => $hy ? 'hy' : 'en', 'it' => (string) ($m['it'] ?? '')];
+  $host = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com'); $base = $host . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/');
+  $link = $base . '/TeamJoin.html#i=' . rtrim(strtr(base64_encode(json_encode($d, JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
+  $R = $hy ? [1 => 'Մենեջեր', 2 => 'Ընդունող', 3 => 'Պատվիրող'] : [1 => 'Manager', 2 => 'Receiver', 3 => 'Orderer'];
+  $btn = '<p style="margin:22px 0 0"><a href="' . mail_esc($link) . '" style="display:inline-block;background:#EBA93A;color:#133B30;padding:14px 30px;border-radius:999px;text-decoration:none;font-weight:700;font-size:16px;border-bottom:3px solid #C98A1E">' . ($hy ? 'Միանալ թիմին →' : 'Join the team →') . '</a></p>';
+  $inner = $hy ? '<p style="margin:0 0 12px;font-size:16px">Բարև' . ($d['n'] !== '' ? ' ' . mail_esc($d['n']) : '') . ',</p><p style="margin:0 0 14px"><b>' . mail_esc($d['o']) . '</b>-ը ձեզ հրավիրում է <b>' . mail_esc($d['s']) . '</b>-ի թիմ <b>Nectar of Armenia</b>-ի մեծածախ էջում։ Ձեր դերը՝ <b>' . $R[$d['r']] . '</b>։</p><p style="margin:0">Սեղմեք կոճակը, ընտրեք ձեր գաղտնաբառը, և կկարողանաք մտնել ձեր email-ով։</p>' . $btn
+    : '<p style="margin:0 0 12px;font-size:16px">Hello' . ($d['n'] !== '' ? ' ' . mail_esc($d['n']) : '') . ',</p><p style="margin:0 0 14px"><b>' . mail_esc($d['o']) . '</b> invites you to the <b>' . mail_esc($d['s']) . '</b> team on the <b>Nectar of Armenia</b> wholesale page. Your role: <b>' . $R[$d['r']] . '</b>.</p><p style="margin:0">Press the button, choose your password and sign in with your email.</p>' . $btn;
+  $err = null; return smtp_send($mc, $d['e'], $hy ? 'Հրավեր ' . $d['s'] . '-ի թիմին · Nectar of Armenia' : 'Invitation to the ' . $d['s'] . ' team · Nectar of Armenia', mail_tpl($hy ? 'Հրավեր թիմին 👥' : 'Team invitation 👥', $inner, $hy ? 'hy' : 'en'), $err);
 }
 function stripe_sk($db) { $r = kv_get($db, '__stripe'); $j = $r ? (json_decode($r['v'], true) ?: []) : []; return (string) ($j['sk'] ?? ''); }
 function stripe_api($sk, $method, $path, $form, &$code) {
@@ -758,6 +785,11 @@ switch ($a) {
     $fv = array_values(array_filter((array) $fv, function ($t) { return $t > now_ms() - 3600000; }));
     if (count($fv) >= 20) { out(['ok' => false, 'err' => 'rate'], 429); }
     $r = kv_get($db, '__cpw|' . $em); $rec = $r ? (json_decode($r['v'], true) ?: []) : [];
+    if (!$rec) { $mr = kv_get($db, '__mpw|' . $em); $mv = $mr ? (json_decode($mr['v'], true) ?: []) : []; // a store team member signs in
+      if ($mv) { if ($pw === '' || !password_verify($pw, (string) ($mv['h'] ?? ''))) { $fv[] = now_ms(); kv_put($db, $fk, json_encode($fv)); sec_log($db, 'cust_login_fail', 15); sleep(1); out(['ok' => false, 'err' => 'bad'], 401); }
+        $cr = cust_rec($db, (string) ($mv['owner'] ?? ''), 'biz', (string) ($mv['tok'] ?? '')); if (!$cr) { out(['ok' => false, 'err' => 'removed'], 403); }
+        try { push_admin($db, '👥 ' . pn_who($db, (string) $mv['owner']), (($cr[1]['mem']['n'] ?? '') ?: $em) . ' (թիմ) մուտք գործեց խանութի էջ', 'Admin.dc.html'); } catch (Throwable $e) {}
+        out(['ok' => true, 'tok' => (string) $mv['tok'], 'member' => $cr[0], 'mem' => $cr[1]['mem'], 'accounts' => [$cr[0] => $cr[1]]]); } }
     if (!$rec) { $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $has = false; foreach ($A as $key => $x) { if (is_array($x) && strtolower((string) ($x['email'] ?? '')) === $em) { $has = true; } } if ($has) { out(['ok' => false, 'err' => 'nopw']); } }
     if (!$rec || $pw === '' || !password_verify($pw, (string) ($rec['h'] ?? ''))) { $fv[] = now_ms(); kv_put($db, $fk, json_encode($fv)); sec_log($db, 'cust_login_fail', 15); sleep(1); out(['ok' => false, 'err' => 'bad'], 401); }
     $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $mine = (array) ($rec['acc'] ?? []);
@@ -1272,7 +1304,7 @@ switch ($a) {
     $r0 = cinvite_do($db, body(), $https); $c0 = (int) ($r0['_code'] ?? 200); unset($r0['_code']); out($r0, $c0);
   case 'pay_inv': // wholesale customer: pay an invoice balance by card; amount computed here from the stored invoice
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
-    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { $me = cust_rec($db, $b['em'] ?? '', 'retail', $b['tok'] ?? ''); } if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { $me = cust_rec($db, $b['em'] ?? '', 'retail', $b['tok'] ?? ''); } if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); } mem_no_pay($me);
     $em = strtolower(trim((string) $b['em'])); $id = (string) ($b['id'] ?? ''); $rec = $me[1]; $w = substr($me[0], -4) === '|biz';
     $nm = $w ? ($rec['biz'] ?? '') : trim(($rec['first'] ?? '') . ' ' . ($rec['last'] ?? '')); $ck = preg_replace('/[^a-z0-9\x{0531}-\x{0587}]+/u', '', mb_strtolower($nm)) . '|' . ($w ? 'w' : 'r');
     $inv = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $v = null;
@@ -1292,7 +1324,7 @@ switch ($a) {
     out(['ok' => true, 'url' => $j['url'] ?? '', 'cs' => $j['client_secret'] ?? '', 'amt' => $bal, 'fee' => $fee, 'no' => $no]);
   case 'pay_wso': // wholesale customer: pay a new order before delivery (card +3% or ACH); amount computed here from our wholesale prices
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
-    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); } mem_no_pay($me);
     $em = strtolower(trim((string) $b['em'])); $rec = $me[1];
     $nos = []; foreach ((array) ($b['nos'] ?? []) as $n0) { $n0 = preg_replace('/[^A-Za-z0-9-]/', '', (string) $n0); if ($n0 !== '' && count($nos) < 10) { $nos[] = $n0; } } if (!$nos) { out(['ok' => false, 'err' => 'no']); }
     $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut']; $N = ['Gata', 'Khash', 'Khash Broth', 'Khash Set', 'Khinkali', 'Pelmeni', 'Blinchik', 'Mijukov Kufta', 'Chicken Kiev', 'Chicken Cutlets', 'Beef Cutlets'];
@@ -1316,7 +1348,7 @@ switch ($a) {
     kv_put($db, '__pay|' . $ref, json_encode(['sid' => $j['id'], 'amt' => $sub, 'fee' => 0, 'cfee' => $fee, 't' => now_ms(), 'nos' => $nos, 'm' => $ach ? 'ACH' : 'Card', 'email' => $em, 'name' => (string) ($rec['biz'] ?? ''), 'phone' => (string) ($rec['phone'] ?? ''), 'lines' => $lines, 'site' => $base0 . '/PartnerAccount.dc.html'], JSON_UNESCAPED_UNICODE));
     out(['ok' => true, 'url' => $j['url'] ?? '', 'cs' => $j['client_secret'] ?? '', 'amt' => $sub, 'fee' => $fee, 'lines' => $lines]);
   case 'zelle_sent': // wholesale customer says a Zelle transfer was sent: notify the owner to check the bank and confirm in admin
-    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); } mem_no_pay($me);
     $rec = $me[1]; $nos = []; foreach ((array) ($b['nos'] ?? []) as $n0) { $n0 = preg_replace('/[^A-Za-z0-9-]/', '', (string) $n0); if ($n0 !== '' && count($nos) < 10) { $nos[] = $n0; } } if (!$nos) { out(['ok' => false]); }
     $amt = round(max(0, (float) ($b['amt'] ?? 0)), 2); $from = mb_substr(trim((string) ($b['from'] ?? '')), 0, 120); $biz = (string) ($rec['biz'] ?? $b['em']);
     $kz = '__zelle|' . implode(',', $nos); if (!kv_get($db, $kz)) { kv_put($db, $kz, json_encode(['t' => now_ms(), 'em' => strtolower((string) $b['em']), 'amt' => $amt, 'from' => $from])); push_admin($db, '⚡ Zelle վճարում · $' . number_format($amt, 2) . ' · ստուգեք', $biz . ' · ' . implode(', ', $nos) . ($from !== '' ? ' · ուղարկող՝ ' . $from : '') . ' · հաստատեք ադմինում');
@@ -1346,7 +1378,7 @@ switch ($a) {
   case 'link_code': // customer: one-time code to link this account with another one (wholesale <-> personal)
   case 'link_use':
   case 'link_rm':
-    $b = body(); $me = cust_rec($db, $b['em'] ?? '', $b['type'] ?? '', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $me = cust_rec($db, $b['em'] ?? '', $b['type'] ?? '', $b['tok'] ?? ''); if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); } if (!empty($me[1]['mem'])) { out(['ok' => false, 'err' => 'auth'], 401); } // team members cannot link accounts
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $fk = '__lkfail|' . $ip; $fr = kv_get($db, $fk); $fails = $fr ? json_decode($fr['v'], true) : ['n' => 0, 't' => now_ms()];
     if (now_ms() - ($fails['t'] ?? 0) > 3600000) { $fails = ['n' => 0, 't' => now_ms()]; }
     if ($a === 'link_code') {
@@ -1414,12 +1446,38 @@ switch ($a) {
     $A[$hit]['updatedAt'] = gmdate('c');
     kv_put($db, 'noa-accounts', json_encode($A, JSON_UNESCAPED_UNICODE));
     $ret = $A[$hit]; unset($ret['tok'], $ret['pwh'], $ret['pw']); out(['ok' => true, 'acct' => $ret]);
+  case 'team_set': // store owner: save the team list (names, roles, order/pay switches); new people get an invite token, removed people lose their sign-in
+    $b = body(); $em = strtolower(trim((string) ($b['em'] ?? ''))); $me = cust_rec($db, $em, 'biz', (string) ($b['tok'] ?? '')); if (!$me || !empty($me[1]['mem'])) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $old = []; foreach (team_raw($db, $em) as $m) { $old[strtolower((string) ($m['e'] ?? ''))] = $m; } $new = []; $seen = [];
+    foreach (array_slice((array) ($b['team'] ?? []), 0, 25) as $x) { if (!is_array($x)) { continue; } $e = strtolower(trim((string) ($x[1] ?? ''))); if (!filter_var($e, FILTER_VALIDATE_EMAIL) || $e === $em || isset($seen[$e])) { continue; } $seen[$e] = 1;
+      $r = in_array((int) ($x[2] ?? 3), [1, 2, 3], true) ? (int) $x[2] : 3; $pm = is_array($x[4] ?? null) ? $x[4] : null; $m = $old[$e] ?? ['e' => $e, 'st' => 'invited', 'it' => bin2hex(random_bytes(16)), 'at' => gmdate('c')];
+      if (($m['st'] ?? '') === 'removed' || ($m['st'] ?? '') === 'declined') { $m['st'] = 'invited'; $m['it'] = bin2hex(random_bytes(16)); $m['at'] = gmdate('c'); unset($m['mailAt']); }
+      $m['n'] = mb_substr(trim((string) ($x[0] ?? '')), 0, 60) ?: (string) ($m['n'] ?? explode('@', $e)[0]); $m['r'] = $r; if ($pm) { $m['o'] = !empty($pm['o']) || !empty($pm['p']); $m['p'] = !empty($pm['p']); } else { unset($m['o'], $m['p']); } $new[] = $m; }
+    foreach ($old as $e => $m) { if (!isset($seen[$e]) && ($m['st'] ?? '') !== 'removed') { team_drop_login($db, $e); $m['st'] = 'removed'; $m['rmAt'] = gmdate('c'); unset($m['it']); $new[] = $m; } elseif (!isset($seen[$e])) { $new[] = $m; } }
+    $sent = 0; foreach ($new as $i => $m) { if (($m['st'] ?? '') === 'invited' && empty($m['mailAt']) && $sent < 5) { try { if (team_mail($db, $em, $me[1], $m, ($b['lang'] ?? 'hy') !== 'en', $https)) { $new[$i]['mailAt'] = gmdate('c'); $sent++; } } catch (Throwable $e) {} } }
+    team_save($db, $em, $new); out(['ok' => true, 'team' => team_client($db, $em, false), 'mailed' => $sent]);
+  case 'team_join': // invited person: accept (own password) or decline the invite; the token in the link proves the invite
+    $b = body(); $ow = strtolower(trim((string) ($b['oe'] ?? ''))); $e = strtolower(trim((string) ($b['e'] ?? ''))); $it = preg_replace('/[^a-f0-9]/', '', (string) ($b['it'] ?? ''));
+    $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $fk = '__tjfail|' . $ip; $fv = array_values(array_filter((array) (json_decode((kv_get($db, $fk) ?: ['v' => '[]'])['v'], true) ?: []), function ($t) { return $t > now_ms() - 3600000; })); if (count($fv) >= 20) { out(['ok' => false, 'err' => 'rate'], 429); }
+    $L = team_raw($db, $ow); $ix = -1; foreach ($L as $i => $m) { if (strtolower((string) ($m['e'] ?? '')) === $e && strlen($it) === 32 && hash_equals((string) ($m['it'] ?? ''), $it)) { $ix = $i; } }
+    if ($ix < 0) { $fv[] = now_ms(); kv_put($db, $fk, json_encode($fv)); sleep(1); out(['ok' => false, 'err' => 'invite']); }
+    $m = $L[$ix]; if (($m['st'] ?? '') === 'removed') { out(['ok' => false, 'err' => 'invite']); }
+    if (!empty($b['decline'])) { $L[$ix]['st'] = 'declined'; $L[$ix]['decAt'] = gmdate('c'); team_drop_login($db, $e); team_save($db, $ow, $L); try { push_admin($db, '👥 ' . pn_who($db, $ow), (($m['n'] ?? '') ?: $e) . '-ը մերժեց թիմի հրավերը', 'Admin.dc.html'); } catch (Throwable $e2) {} out(['ok' => true]); }
+    $pw = (string) ($b['pw'] ?? ''); if (strlen($pw) < 8 || strlen($pw) > 200) { out(['ok' => false, 'err' => 'pw']); }
+    if (kv_get($db, '__cpw|' . $e)) { out(['ok' => false, 'err' => 'own_account']); } // this email already has its own customer account
+    team_drop_login($db, $e); $tk = bin2hex(random_bytes(16));
+    kv_put($db, '__mpw|' . $e, json_encode(['owner' => $ow, 'h' => password_hash($pw, PASSWORD_DEFAULT), 'tok' => $tk])); kv_put($db, '__mtok|' . $tk, json_encode(['owner' => $ow, 'e' => $e]));
+    $n = mb_substr(trim((string) ($b['n'] ?? '')), 0, 60); if ($n !== '') { $L[$ix]['n'] = $n; } $ph = mb_substr(trim((string) ($b['ph'] ?? '')), 0, 40); if ($ph !== '') { $L[$ix]['ph'] = $ph; }
+    $L[$ix]['st'] = 'active'; $L[$ix]['joinedAt'] = gmdate('c'); unset($L[$ix]['it']); team_save($db, $ow, $L); /* the link works once */
+    try { push_admin($db, '👥 ' . pn_who($db, $ow), (($L[$ix]['n'] ?? '') ?: $e) . '-ը միացավ խանութի թիմին', 'Admin.dc.html'); } catch (Throwable $e2) {}
+    out(['ok' => true]);
   case 'my': // customer: own data, verified by email + token
     $b = body(); $em = strtolower((string) ($b['em'] ?? '')); $tok = (string) ($b['tok'] ?? '');
     if ($em === '' || (strlen($tok) < 16 && !($isAdmin && !empty($b['viewas'])))) { out(['ok' => false, 'err' => 'auth'], 401); }
     $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
     $va = $isAdmin && !empty($b['viewas']); // admin "see it as the customer" (read-only on the page): no customer token needed
     $mine = []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower($rec['email'] ?? '') === $em) { if (!$va && (!isset($rec['tok']) || !hash_equals((string) $rec['tok'], $tok))) { continue; } $mine[$key] = $rec; } }
+    $isMem = false; if (!$mine && !$va) { $cr = cust_rec($db, $em, 'biz', $tok); if ($cr && !empty($cr[1]['mem'])) { $mine = [$cr[0] => $cr[1]]; $isMem = true; } }
     if (!$mine) { out(['ok' => true, 'pending' => true]); }
     try { foreach ($mine as $mk => $mr) { if (substr((string) $mk, -4) === '|biz' || ($mr['type'] ?? '') === 'biz') { ws_hist_import($db, $em, [$mr['importedFrom'] ?? '', $mr['biz'] ?? '']); } } } catch (Throwable $e) {} // older phone orders → order history
     $keys = []; foreach (['noa-ws-orders|' . $em, 'noa-chat|' . $em, 'noa-chat|retail:' . $em, 'noa-members|' . $em, 'noa-deposit|' . $em, 'noa-depsign|' . $em, 'noa-rewards|' . $em, 'noa-invites|' . $em] as $k) { $r = kv_get($db, $k); if ($r) { $keys[$k] = $r['v']; } }
@@ -1429,12 +1487,13 @@ switch ($a) {
     $cost = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $cp = [];
     foreach (($cost['cprof'] ?? []) as $ck0 => $q0) { if (is_array($q0) && strtolower((string) ($q0['em'] ?? '')) === $em && substr((string) $ck0, -2) === '|w' && !in_array($ck0, $cks, true)) { $cks[] = $ck0; } }
     foreach ($cks as $ck) { if (isset($cost['cprof'][$ck]['dep0'])) { $q = $cost['cprof'][$ck]; $cp[$ck] = ['dep0' => $q['dep0'], 'dep0d' => (string) ($q['dep0d'] ?? ''), 'dep0n' => (string) ($q['dep0n'] ?? ''), 'dep0m' => (string) ($q['dep0m'] ?? 'at')]; } }
-    $LK = links_get($db); $lk = []; foreach (array_keys($mine) as $mk) { foreach (($LK[$mk] ?? []) as $ok2) { $lk[$mk][] = $ok2; foreach ($A as $k3 => $r3) { if (is_array($r3) && strtolower((string) $k3) === $ok2) { $mine[$k3] = $r3; } } } }
+    $LK = $isMem ? [] : links_get($db); $lk = []; foreach (array_keys($mine) as $mk) { foreach (($LK[$mk] ?? []) as $ok2) { $lk[$mk][] = $ok2; foreach ($A as $k3 => $r3) { if (is_array($r3) && strtolower((string) $k3) === $ok2) { $mine[$k3] = $r3; } } } }
     $pay = null; foreach ($mine as $key => $rec) { $isBiz = substr((string) $key, -4) === '|biz' || ($rec['type'] ?? '') === 'biz'; if ($isBiz && in_array($rec['status'] ?? '', ['approved', 'active'], true)) { $pay = true; break; } } // bank details: approved wholesale partners only
     if ($pay) { $pc = json_decode((kv_get($db, 'noa-paycfg') ?: ['v' => '{}'])['v'], true) ?: []; $pay = []; foreach (['bank', 'acctName', 'routing', 'acct', 'wireRouting', 'bankAddr'] as $f) { if (trim((string) ($pc[$f] ?? '')) !== '') { $pay[$f] = (string) $pc[$f]; } } }
     $RF = json_decode((kv_get($db, 'noa-refs') ?: ['v' => '[]'])['v'], true) ?: []; $want = []; foreach ($RF as $rr) { if (is_array($rr) && strtolower((string) ($rr['ref'] ?? '')) === $em && !empty($rr['email'])) { $want[strtolower($rr['email'])] = 1; } }
     $refPaid = []; if ($want) { $PW = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; foreach (array_keys($PW) as $pno) { $pr2 = json_decode((kv_get($db, '__pay|' . $pno) ?: ['v' => '{}'])['v'], true) ?: []; $pe = strtolower((string) ($pr2['email'] ?? '')); if ($pe !== '' && isset($want[$pe])) { $refPaid[$pe] = 1; } }
       $OR = json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) ?: []; foreach ($OR as $oo) { if (!is_array($oo)) { continue; } $oe = strtolower((string) ($oo['email'] ?? '')); $stt = (string) ($oo['status'] ?? ''); if ($oe !== '' && isset($want[$oe]) && (!empty($oo['paid']) || in_array($stt, ['paid', 'delivered', 'done', 'completed'], true))) { $refPaid[$oe] = 1; } } }
-    out(['ok' => true, 'refPaid' => array_keys($refPaid), 'accounts' => $mine, 'links' => $lk, 'keys' => $keys, 'inv' => $list, 'cprof' => $cp, 'pay' => $pay]);
+    $isBizMe = false; foreach (array_keys($mine) as $mk0) { if (substr((string) $mk0, -4) === '|biz') { $isBizMe = true; } }
+    out(['ok' => true, 'refPaid' => array_keys($refPaid), 'accounts' => $mine, 'links' => $lk, 'keys' => $keys, 'inv' => $list, 'cprof' => $cp, 'pay' => $pay, 'team' => $isBizMe ? team_client($db, $em, $isMem) : [], 'member' => $isMem ? $mine[array_key_first($mine)]['mem'] : null]);
 }
 out(['ok' => false, 'err' => 'unknown'], 400);

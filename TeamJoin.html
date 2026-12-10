@@ -55,7 +55,7 @@ h2{margin:0 0 4px;font:600 22px Fraunces,'Noto Serif Armenian',serif;color:#1D55
 .perm{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .perm li{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:#FBF9F4;border:1px solid #EFE6D0;font-weight:700}
 .perm i{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px}
-.perm .y i{background:#2F9E6B;color:#fff}.perm .n{color:#8A8F86}.perm .n i{background:#E8DFC9;color:#8A8F86}
+.perm .y i{background:#2F9E6B;color:#fff}.perm .n{color:#5F655B}#eye{display:none}/* the shared eye button on each password field is used instead */.perm .n i{background:#E8DFC9;color:#5F655B}
 .steps{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .steps div{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#33403A}
 .steps b{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#F6E3B4;background:linear-gradient(180deg,#34806A,#1D5545)}
@@ -105,8 +105,8 @@ hy:{kick:"Հրավեր թիմին",h1:"{s}-ը Ձեզ հրավիրում է իր 
  P:["Տեսնել պատվերներն ու առաքումները","Նոր պատվեր դնել","Վճարել հաշիվները","Ընդունել առաքումները","Կառավարել թիմը"],
  stepsH:"Ինչպես է աշխատում",steps:["Ստեղծեք Ձեր գաղտնաբառը այս էջում։","Մտեք nectarofarmenia.com-ում Ձեր email-ով։","Կտեսնեք խանութի հաշիվը՝ Ձեր իրավունքներով։"],
  formH:"Միանալ թիմին",formS:"Լրացրեք Ձեր տվյալները և ստեղծեք գաղտնաբառ։",name:"Անուն ազգանուն",email:"Email",phone:"Հեռախոս",pw:"Գաղտնաբառ",pw2:"Կրկնեք գաղտնաբառը",agree:"Համաձայն եմ աշխատել {s}-ի անունից Nectar of Armenia-ի պայմաններով։",join:"Միանալ թիմին",decline:"Հրաժարվել",
- eName:"Գրեք Ձեր անունը։",ePw:"Գաղտնաբառը պետք է լինի առնվազն 8 նիշ։",ePw2:"Գաղտնաբառերը չեն համընկնում։",eAgree:"Հաստատեք համաձայնությունը։",eNet:"Կապի սխալ։ Փորձեք նորից։",
- okH:"Բարի գալուստ թիմ, {n}",okP:"{s}-ի սեփականատերը կստանա ծանուցում։ Հենց նա հաստատի, կկարողանաք մտնել Ձեր email-ով և գաղտնաբառով։",login:"Մուտք գործել",
+ eName:"Գրեք Ձեր անունը։",ePw:"Գաղտնաբառը պետք է լինի առնվազն 8 նիշ։",ePw2:"Գաղտնաբառերը չեն համընկնում։",eAgree:"Հաստատեք համաձայնությունը։",eNet:"Կապի սխալ։ Փորձեք նորից։",eInv:"Հրավերի հղումը վավեր չէ կամ փոխվել է։ Խնդրեք խանութի սեփականատիրոջից նոր հղում։",eOwn:"Այս email-ով արդեն կա առանձին հաշիվ։ Խնդրեք սեփականատիրոջից հրավիրել այլ email-ով։",
+ okH:"Բարի գալուստ թիմ, {n}",okP:"Դուք միացաք {s}-ի թիմին։ Հիմա կարող եք մուտք գործել Ձեր email-ով և այս գաղտնաբառով։",login:"Մուտք գործել",
  decH:"Հրավերը մերժված է",decP:"Եթե սխալմամբ եք սեղմել, խնդրեք սեփականատիրոջը ուղարկել նոր հրավեր։",
  badH:"Հրավերի հղումը սխալ է",badP:"Խնդրեք խանութի սեփականատիրոջը ուղարկել նոր հրավեր։",
  mSubj:"Թեմա",mFrom:"Ումից",mTo:"Ում",mHi:"Բարև {n},",mP1:"{o}-ը ({s}) Ձեզ ավելացրել է իր թիմում Nectar of Armenia-ի մեծածախ հաշվում։",mP2:"Ընդունեք հրավերը և ստեղծեք Ձեր գաղտնաբառը։",mCta:"Ընդունել հրավերը",mP3:"Եթե չեք սպասում այս նամակին, պարզապես անտեսեք այն։",mSubjT:"{s}-ը Ձեզ հրավիրում է Nectar of Armenia թիմ",mFoot:"Nectar of Armenia Inc · Glendale, CA · (515) 588-5555"},
@@ -114,8 +114,8 @@ en:{kick:"Team invitation",h1:"{s} invites you to their team",p:"You'll be able 
  P:["See orders and deliveries","Place new orders","Pay invoices","Receive deliveries","Manage the team"],
  stepsH:"How it works",steps:["Create your password on this page.","Sign in at nectarofarmenia.com with your email.","You'll see the store account with your permissions."],
  formH:"Join the team",formS:"Fill in your details and create a password.",name:"Full name",email:"Email",phone:"Phone",pw:"Password",pw2:"Repeat password",agree:"I agree to act on behalf of {s} under Nectar of Armenia's terms.",join:"Join the team",decline:"Decline",
- eName:"Enter your name.",ePw:"Password must be at least 8 characters.",ePw2:"Passwords don't match.",eAgree:"Please confirm your agreement.",eNet:"Connection error. Please try again.",
- okH:"Welcome to the team, {n}",okP:"The owner of {s} will be notified. Once they confirm, you can sign in with your email and password.",login:"Sign in",
+ eName:"Enter your name.",ePw:"Password must be at least 8 characters.",ePw2:"Passwords don't match.",eAgree:"Please confirm your agreement.",eNet:"Connection error. Please try again.",eInv:"This invite link is not valid or was replaced. Ask the store owner for a new link.",eOwn:"This email already has its own account. Ask the owner to invite another email.",
+ okH:"Welcome to the team, {n}",okP:"You joined the {s} team. You can sign in now with your email and this password.",login:"Sign in",
  decH:"Invitation declined",decP:"If this was a mistake, ask the owner to send a new invitation.",
  badH:"This invitation link is not valid",badP:"Ask the store owner to send a new invitation.",
  mSubj:"Subject",mFrom:"From",mTo:"To",mHi:"Hi {n},",mP1:"{o} ({s}) added you to their team in the Nectar of Armenia wholesale account.",mP2:"Accept the invitation and create your password.",mCta:"Accept invitation",mP3:"If you weren't expecting this e-mail, you can ignore it.",mSubjT:"{s} invites you to the Nectar of Armenia team",mFoot:"Nectar of Armenia Inc · Glendale, CA · (515) 588-5555"},
@@ -123,8 +123,8 @@ ru:{kick:"Приглашение в команду",h1:"{s} приглашает
  P:["Видеть заказы и доставки","Оформлять заказы","Оплачивать счета","Принимать доставки","Управлять командой"],
  stepsH:"Как это работает",steps:["Создайте пароль на этой странице.","Войдите на nectarofarmenia.com со своим email.","Вы увидите аккаунт магазина со своими правами."],
  formH:"Присоединиться",formS:"Заполните данные и создайте пароль.",name:"Имя и фамилия",email:"Email",phone:"Телефон",pw:"Пароль",pw2:"Повторите пароль",agree:"Я согласен(на) действовать от имени {s} на условиях Nectar of Armenia.",join:"Присоединиться",decline:"Отказаться",
- eName:"Введите имя.",ePw:"Пароль — не менее 8 символов.",ePw2:"Пароли не совпадают.",eAgree:"Подтвердите согласие.",eNet:"Ошибка связи. Попробуйте ещё раз.",
- okH:"Добро пожаловать, {n}",okP:"Владелец {s} получит уведомление. После подтверждения вы сможете войти по email и паролю.",login:"Войти",
+ eName:"Введите имя.",ePw:"Пароль — не менее 8 символов.",ePw2:"Пароли не совпадают.",eAgree:"Подтвердите согласие.",eNet:"Ошибка связи. Попробуйте ещё раз.",eInv:"Ссылка-приглашение недействительна или заменена. Попросите владельца магазина новую ссылку.",eOwn:"У этого email уже есть отдельный аккаунт. Попросите владельца пригласить другой email.",
+ okH:"Добро пожаловать, {n}",okP:"Вы присоединились к команде {s}. Теперь можно войти по email и этому паролю.",login:"Войти",
  decH:"Приглашение отклонено",decP:"Если это ошибка, попросите владельца отправить новое приглашение.",
  badH:"Ссылка приглашения недействительна",badP:"Попросите владельца магазина отправить новое приглашение.",
  mSubj:"Тема",mFrom:"От",mTo:"Кому",mHi:"Здравствуйте, {n}!",mP1:"{o} ({s}) добавил(а) вас в команду оптового аккаунта Nectar of Armenia.",mP2:"Примите приглашение и создайте пароль.",mCta:"Принять приглашение",mP3:"Если вы не ждали этого письма, просто проигнорируйте его.",mSubjT:"{s} приглашает вас в команду Nectar of Armenia",mFoot:"Nectar of Armenia Inc · Glendale, CA · (515) 588-5555"},
@@ -132,8 +132,8 @@ es:{kick:"Invitación al equipo",h1:"{s} le invita a su equipo",p:"Podrá trabaj
  P:["Ver pedidos y entregas","Hacer pedidos","Pagar facturas","Recibir entregas","Administrar el equipo"],
  stepsH:"Cómo funciona",steps:["Cree su contraseña en esta página.","Inicie sesión en nectarofarmenia.com con su email.","Verá la cuenta de la tienda con sus permisos."],
  formH:"Unirse al equipo",formS:"Complete sus datos y cree una contraseña.",name:"Nombre y apellido",email:"Email",phone:"Teléfono",pw:"Contraseña",pw2:"Repita la contraseña",agree:"Acepto actuar en nombre de {s} bajo las condiciones de Nectar of Armenia.",join:"Unirse al equipo",decline:"Rechazar",
- eName:"Escriba su nombre.",ePw:"La contraseña debe tener al menos 8 caracteres.",ePw2:"Las contraseñas no coinciden.",eAgree:"Confirme su aceptación.",eNet:"Error de conexión. Inténtelo de nuevo.",
- okH:"Bienvenido al equipo, {n}",okP:"El dueño de {s} recibirá un aviso. Cuando lo confirme, podrá entrar con su email y contraseña.",login:"Iniciar sesión",
+ eName:"Escriba su nombre.",ePw:"La contraseña debe tener al menos 8 caracteres.",ePw2:"Las contraseñas no coinciden.",eAgree:"Confirme su aceptación.",eNet:"Error de conexión. Inténtelo de nuevo.",eInv:"Este enlace de invitación no es válido o fue reemplazado. Pida al dueño de la tienda un enlace nuevo.",eOwn:"Este email ya tiene su propia cuenta. Pida al dueño que invite otro email.",
+ okH:"Bienvenido al equipo, {n}",okP:"Se unió al equipo de {s}. Ya puede entrar con su email y esta contraseña.",login:"Iniciar sesión",
  decH:"Invitación rechazada",decP:"Si fue un error, pida al dueño una nueva invitación.",
  badH:"El enlace de invitación no es válido",badP:"Pida al dueño de la tienda una nueva invitación.",
  mSubj:"Asunto",mFrom:"De",mTo:"Para",mHi:"Hola {n}:",mP1:"{o} ({s}) le añadió a su equipo en la cuenta mayorista de Nectar of Armenia.",mP2:"Acepte la invitación y cree su contraseña.",mCta:"Aceptar invitación",mP3:"Si no esperaba este correo, puede ignorarlo.",mSubjT:"{s} le invita al equipo de Nectar of Armenia",mFoot:"Nectar of Armenia Inc · Glendale, CA · (515) 588-5555"}};
@@ -177,18 +177,18 @@ function render(){var t=T[lang],app=document.getElementById("app");document.docu
    '<button class="btn gold" type="submit">'+t.join+'</button><button class="btn ghost" type="button" id="jd">'+t.decline+'</button></form></div>';}
   app.innerHTML=hdr()+'<main><div class="grid">'+left+'<section>'+right+'</section></div></main>';bind();}
 function sha(s){if(!(window.crypto&&crypto.subtle)){return Promise.resolve("");}return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");});}
-function send(kind,v){return fetch("api/api.php?a=submit",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({em:D.e,items:[{kind:kind,k:"noa-team-join|"+String(D.oe||"").toLowerCase(),v:v}]})}).then(function(r){return r.json();});}
+function send(kind,v){/* the server checks the invite token from the link and creates the member's own sign-in */return fetch("api/api.php?a=team_join",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({oe:String(D.oe||"").toLowerCase(),e:String(D.e||"").toLowerCase(),it:String(D.it||"")},v))}).then(function(r){return r.json();});}
 function bind(){
   document.querySelectorAll("[data-l]").forEach(function(b){b.onclick=function(){lang=b.dataset.l;try{localStorage.setItem("noa-lang",lang);}catch(e){}render();};});
   var e=document.getElementById("eye");if(e){e.onclick=function(){var keep=[jn.value,jp.value,j1.value,j2.value,ja.checked];show=!show;render();jn.value=keep[0];jp.value=keep[1];j1.value=keep[2];j2.value=keep[3];ja.checked=keep[4];};}
-  var d=document.getElementById("jd");if(d){d.onclick=function(){send("team",{st:"declined",e:D.e,at:new Date().toISOString()}).catch(function(){});state="dec";render();};}
+  var d=document.getElementById("jd");if(d){d.onclick=function(){send("team",{decline:1}).catch(function(){});state="dec";render();};}
   var fm=document.getElementById("jf");if(!fm){return;}
   fm.onsubmit=function(ev){ev.preventDefault();var t=T[lang];var n=jn.value.trim(),p=j1.value,p2=j2.value;
     var keep=function(m){errMsg=m;var v=[jn.value,jp.value,j1.value,j2.value,ja.checked];render();jn.value=v[0];jp.value=v[1];j1.value=v[2];j2.value=v[3];ja.checked=v[4];};
     if(!n){return keep(t.eName);}if(p.length<8){return keep(t.ePw);}if(p!==p2){return keep(t.ePw2);}if(!ja.checked){return keep(t.eAgree);}
     var btn=fm.querySelector("[type=submit]");btn.disabled=true;
-    sha(String(D.e).toLowerCase()+"|"+p).then(function(h){return send("team",{st:"joined",e:D.e,n:n,ph:jp.value.trim(),pwh:h,r:+D.r||3,at:new Date().toISOString()});})
-      .then(function(j){if(j&&j.ok){errMsg="";D.n=n;state="ok";render();}else{btn.disabled=false;keep(t.eNet);}})
+    send("team",{n:n,ph:jp.value.trim(),pw:p})
+      .then(function(j){if(j&&j.ok){errMsg="";D.n=n;state="ok";render();}else{btn.disabled=false;keep(j&&j.err==="invite"?t.eInv:(j&&j.err==="own_account"?t.eOwn:(j&&j.err==="pw"?t.ePw:t.eNet)));}})
       .catch(function(){btn.disabled=false;keep(t.eNet);});};
 }
 window.addEventListener("hashchange",function(){D=dec();render();});
