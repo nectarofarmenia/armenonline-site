@@ -20,14 +20,16 @@ function push_admin($db, $title, $body, $url = 'Admin.dc.html') {
   try {
     $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; array_unshift($Q, ['t' => now_ms(), 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 240), 'url' => $url]); kv_put($db, '__pushq', json_encode(array_slice($Q, 0, 60), JSON_UNESCAPED_UNICODE));
     // the same notice on the admin's iPhone app (APNs), with the number of unread notices on the app icon
-    try { $bc = (int) ((kv_get($db, '__admbadge') ?: ['v' => '0'])['v']) + 1; kv_put($db, '__admbadge', (string) $bc); apns_send($db, 'admin', $title, $body, $url, $bc); } catch (Throwable $e) {}
-    $S = json_decode((kv_get($db, '__pushsubs') ?: ['v' => '[]'])['v'], true) ?: []; if (!$S) { return; }
-    $v = vapid_keys($db); if (!$v) { return; } $keep = []; $changed = false;
+    $an = 0; try { $bc = (int) ((kv_get($db, '__admbadge') ?: ['v' => '0'])['v']) + 1; kv_put($db, '__admbadge', (string) $bc); $an = (int) apns_send($db, 'admin', $title, $body, $url, $bc); } catch (Throwable $e) {}
+    // delivery log (diagnosis: which phones got each notice), shown to the agent as feed.push_diag
+    $codes = []; $logit = function () use ($db, $title, &$codes, &$an) { try { $L = json_decode((kv_get($db, '__pushlog') ?: ['v' => '[]'])['v'], true) ?: []; array_unshift($L, ['t' => now_ms(), 'title' => mb_substr($title, 0, 60), 'web' => $codes, 'app' => $an]); kv_put($db, '__pushlog', json_encode(array_slice($L, 0, 40), JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {} };
+    $S = json_decode((kv_get($db, '__pushsubs') ?: ['v' => '[]'])['v'], true) ?: []; if (!$S) { $codes = ['no_subscriptions']; $logit(); return; }
+    $v = vapid_keys($db); if (!$v) { $codes = ['no_vapid']; $logit(); return; } $keep = []; $changed = false;
     foreach ($S as $sub) { $ep = (string) ($sub['endpoint'] ?? ''); if (!preg_match('#^https://#', $ep)) { $changed = true; continue; }
       $p = parse_url($ep); $aud = $p['scheme'] . '://' . $p['host']; $code = 0;
-      if (function_exists('curl_init')) { $ch = curl_init($ep); curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['TTL: 86400', 'Urgency: high', 'Content-Length: 0', 'Authorization: vapid t=' . vapid_jwt($v, $aud) . ', k=' . $v['pub']]]); curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch); }
+      if (function_exists('curl_init')) { $ch = curl_init($ep); curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['TTL: 86400', 'Urgency: high', 'Content-Length: 0', 'Authorization: vapid t=' . vapid_jwt($v, $aud) . ', k=' . $v['pub']]]); curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch); } $codes[] = (preg_match('#apple#', $p['host']) ? 'apple:' : (preg_match('#google|fcm#', $p['host']) ? 'google:' : 'other:')) . $code;
       if ($code === 404 || $code === 410) { $changed = true; continue; } $keep[] = $sub; }
-    if ($changed) { kv_put($db, '__pushsubs', json_encode($keep)); }
+    if ($changed) { kv_put($db, '__pushsubs', json_encode($keep)); } $logit();
   } catch (Exception $e) {}
 }
 
