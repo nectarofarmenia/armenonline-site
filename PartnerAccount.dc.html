@@ -161,7 +161,7 @@ aside.card3d-dark, .card3d-dark.sum-card { background: linear-gradient(180deg,#3
   function J(k, d) { try { var v = JSON.parse(LG(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
   (function () { try { if (window.__nofaLsHook) { return; } window.__nofaLsHook = 1; window.__nofaLsGen = 1; var S = Storage.prototype, si = S.setItem, ri = S.removeItem; S.setItem = function () { if (this === window.localStorage) { window.__nofaLsGen++; } return si.apply(this, arguments); }; S.removeItem = function () { if (this === window.localStorage) { window.__nofaLsGen++; } return ri.apply(this, arguments); }; } catch (e) {} })();
   function h(s) { s = String(s == null ? "" : s); var x = 5381; for (var i = 0; i < s.length; i++) { x = ((x << 5) + x + s.charCodeAt(i)) | 0; } return s.length + ":" + (x >>> 0); }
-  function req(a, body) { return fetch(API + "?a=" + a + (a === "all" ? "&since=" + (meta().__t || 0) : ""), { method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().then(function (j) { j.__status = r.status; return j; }); }); }
+  function req(a, body) { return fetch(API + "?a=" + a + (a === "all" ? "&since=" + (meta().__t || 0) : ""), { method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, keepalive: !!(body && window.__nofaLeaving) }).then(function (r) { return r.json().then(function (j) { j.__status = r.status; return j; }); }); }
   function meta() { return J(META, {}); }
   function setMeta(m) { LS(META, JSON.stringify(m)); }
   function idle() { var ae = document.activeElement; return !(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable)); }
@@ -375,7 +375,7 @@ aside.card3d-dark, .card3d-dark.sum-card { background: linear-gradient(180deg,#3
     custSubmit().catch(function () {}).then(custPull).then(function (ch) { sessionStorage.setItem("noa-sync-once", "1"); if (ch && idle()) { location.reload(); } });
     setInterval(function () { custSubmit().catch(function () {}); }, 5000);
     setInterval(function () { custPull().then(function (ch) { if (ch && idle()) { location.reload(); } }); }, 40000);
-    window.addEventListener("beforeunload", function () { custSubmit(); });
+    var bye = function () { window.__nofaLeaving = true; try { custSubmit().catch(function () {}); } catch (e) {} setTimeout(function () { window.__nofaLeaving = false; }, 0); }; window.addEventListener("pagehide", bye); document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { bye(); } }); /* keepalive: an order sent right before the page closes still reaches the server */
   }
 
   /* ---------- start ---------- */

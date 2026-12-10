@@ -170,9 +170,11 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
   foreach ((array) ($cv['calls'] ?? []) as $c) { if (!is_array($c) || ($c['type'] ?? '') !== 'w' || !isset($W[$nrm($c['name'] ?? '')])) { continue; }
     $no = 'NofA-T-' . strtoupper(substr(md5((string) ($c['id'] ?? json_encode($c))), 0, 6)); $L = []; $tot = 0; $anyPcs = false; $anyPk = false; foreach ((array) ($c['lines'] ?? []) as $l) { $pr = $PR[(int) ($l[0] ?? -1)] ?? null; if (!is_array($pr)) { continue; } $pcs = ((int) ($l[1] ?? 0)) === 1; $q = (float) ($l[2] ?? 0); $u = isset($l[3]) && $l[3] !== null ? (float) $l[3] : (float) (($pr['pr'] ?? [])[2 + ($pcs ? 1 : 0)] ?? 0); $tot += $q * $u; $pid = (string) ($pr['id'] ?? ''); $si = $SI[$pid] ?? null; if ($si === null || $q <= 0) { continue; } if ($pcs) { $anyPcs = true; } else { $anyPk = true; } $L[] = [$si, $q, $pcs, (float) ($pr['packPcs'] ?? 0) > 0 ? (float) $pr['packPcs'] : ($PPK[$pid] ?? 1), $u]; }
     if (!$L) { continue; } $allPcs = $anyPcs; $items = []; foreach ($L as $x) { $cv1 = $allPcs && !$x[2]; $items[] = [$x[0], $cv1 ? $x[1] * $x[3] : $x[1], round($cv1 ? $x[4] / $x[3] : $x[4], 4)]; } // [product, qty, price per unit as written in the cost sheet]
-    if (isset($have[$no])) { $j = $have[$no] - 1; $o1 = $RO[$j]; if (!is_array($o1) || empty($o1['imported'])) { continue; } $n1 = array_merge($o1, ['items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2)]); if (!empty($c['paid'])) { $n1['paid'] = true; $n1['pm'] = (string) ($c['pm'] ?? ($o1['pm'] ?? 'Paid')); if ($n1['pm'] === 'Invoice') { $n1['pm'] = 'Paid'; } unset($n1['payProc']); } if ($n1 != $o1) { $RO[$j] = $n1; $upd++; } continue; } $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
+    // we deliver only after payment (deposit goods are tracked apart), so every past phone order counts as paid
+    $pmL = ['cash' => 'Cash', 'zelle' => 'Zelle', 'card' => 'Card', 'book' => 'Paid'][(string) ($c['pay'] ?? '')] ?? 'Paid';
+    if (isset($have[$no])) { $j = $have[$no] - 1; $o1 = $RO[$j]; if (!is_array($o1) || empty($o1['imported'])) { continue; } $n1 = array_merge($o1, ['items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2)]); $n1['paid'] = true; $n1['pm'] = $pmL; unset($n1['payProc'], $n1['payDue']); if ($n1 != $o1) { $RO[$j] = $n1; $upd++; } continue; } $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
     if (is_array($rec)) { if (empty($rec['phone']) && !empty($c['phone'])) { $rec['phone'] = mb_substr((string) $c['phone'], 0, 40); } if (empty($rec['addr']) && !empty($c['addr'])) { $rec['addr'] = mb_substr((string) $c['addr'], 0, 160); } }
-    $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => !empty($c['past']) || substr($iso, 0, 10) < gmdate('Y-m-d') ? 2 : 1, 'ap' => 'approved', 'paid' => !empty($c['paid']), 'pm' => !empty($c['paid']) ? (string) ($c['pm'] ?? 'Paid') : 'Invoice', 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = count($RO); $imp++; }
+    $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => !empty($c['past']) || substr($iso, 0, 10) < gmdate('Y-m-d') ? 2 : 1, 'ap' => 'approved', 'paid' => true, 'pm' => $pmL, 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = count($RO); $imp++; }
   if ($imp || $upd) { usort($RO, function ($x, $y) { return strcmp((string) ($x['date'] ?? ''), (string) ($y['date'] ?? '')); }); kv_put($db, $ok0, json_encode($RO, JSON_UNESCAPED_UNICODE)); }
   if ($cprofKey && strtolower((string) ($cv['cprof'][$cprofKey]['em'] ?? '')) !== strtolower($em)) { $cv['cprof'][$cprofKey]['em'] = $em; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   return $imp;
@@ -314,6 +316,33 @@ function cust_rec($db, $em, $type, $tok) {
   $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
   foreach ($A as $key => $rec) { $kt = substr((string) $key, -4) === '|biz' ? 'biz' : ((isset($rec['type']) && $rec['type'] === 'biz') ? 'biz' : 'retail'); if (is_array($rec) && strtolower($rec['email'] ?? '') === $em && $kt === $type && isset($rec['tok']) && hash_equals((string) $rec['tok'], $tok)) { return [$em . '|' . $type, $rec]; } }
   return null;
+}
+// store orders sent by the customer go straight into the server copy (same rules as the admin page's wsMergeIn),
+// so a new order, an accepted proposal, a cancel or a Zelle/ACH "sent" works without the admin page being open
+function ws_merge_in($cur, $inc) {
+  $L = is_array($cur) ? array_values($cur) : []; $idx = []; $by = function ($x) { return (string) (is_array($x) ? ($x['no'] ?? ($x['id'] ?? json_encode($x))) : json_encode($x)); };
+  foreach ($L as $i => $x) { $idx[$by($x)] = $i; } $ch = 0; $now = gmdate('Y-m-d\TH:i:s\Z');
+  foreach ((array) $inc as $x) { if (!is_array($x) || !empty($x['imported'])) { continue; } $k = $by($x);
+    if (!isset($idx[$k])) { $n = $x; foreach (['paid', 'chargedAt', 'deliveredAt', 'doneAt', 'roadAt', 'paidAt', 'paidBy'] as $f) { unset($n[$f]); } if ((int) ($n['st'] ?? 0) !== 3) { $n['st'] = 0; } $n['viaSrv'] = 1; $idx[$k] = count($L); $L[] = $n; $ch++; continue; }
+    $o = is_array($L[$idx[$k]]) ? $L[$idx[$k]] : []; $lu = (float) ($o['u'] ?? 0); $iu = (float) ($x['u'] ?? 0); if ($iu <= $lu) { continue; } $p = []; $st0 = (int) ($o['st'] ?? 0); $oap = (string) ($o['ap'] ?? '');
+    if (($x['ap'] ?? '') === 'cancelled' && $oap !== 'cancelled' && $oap !== 'rejected' && empty($o['paid']) && ($st0 === 0 || $st0 === 3)) { $p['ap'] = 'cancelled'; $p['payDue'] = false; $p['cancelledAt'] = (string) ($x['cancelledAt'] ?? $now); $p['cancelledBy'] = mb_substr((string) ($x['cancelledBy'] ?? 'store'), 0, 80); }
+    elseif (($x['ap'] ?? '') === 'approved' && $oap === 'proposed') { $p['ap'] = 'approved'; $p['date'] = $o['pd'] ?? ($x['date'] ?? ''); $p['acceptedAt'] = (string) ($x['acceptedAt'] ?? $now); }
+    elseif (!empty($o['await']) && array_key_exists('await', $x) && $x['await'] === false) { $p['await'] = false; $p['st'] = 0; $p['ap'] = 'pending'; foreach (['pm', 'reqDate'] as $f) { if (isset($x[$f])) { $p[$f] = $x[$f]; } } }
+    if (empty($o['paid']) && $oap !== 'cancelled' && ($p['ap'] ?? '') !== 'cancelled' && !empty($x['payProc']) && empty($o['payProc']) && in_array($x['pm'] ?? '', ['Zelle', 'ACH'], true)) { $p['payProc'] = true; $p['pm'] = $x['pm']; if (!empty($x['zelleAt'])) { $p['zelleAt'] = $x['zelleAt']; } if (isset($x['zelleFrom'])) { $p['zelleFrom'] = mb_substr((string) $x['zelleFrom'], 0, 120); } }
+    if ($p) { $p['u'] = $iu; $L[$idx[$k]] = array_merge($o, $p); $ch++; } }
+  return [$L, $ch];
+}
+function ws_submit_apply($db, $em, $tok, $k, $v) {
+  if ($k !== 'noa-ws-orders|' . $em || !cust_rec($db, $em, 'biz', $tok)) { return; }
+  $inc = is_string($v) ? json_decode($v, true) : $v; if (!is_array($inc)) { return; }
+  $cur = json_decode((kv_get($db, $k) ?: ['v' => '[]'])['v'], true) ?: []; list($L, $ch) = ws_merge_in($cur, $inc);
+  if ($ch) { kv_put($db, $k, json_encode($L, JSON_UNESCAPED_UNICODE)); try { stock_from_site($db); } catch (Throwable $e) {} }
+}
+function ws_put_keep($db, $k, $v) {
+  $IN = json_decode($v, true); if (!is_array($IN)) { return $v; } $CUR = json_decode((kv_get($db, $k) ?: ['v' => '[]'])['v'], true) ?: []; $have = [];
+  foreach ($IN as $x) { if (is_array($x)) { $have[(string) ($x['no'] ?? '')] = 1; } } $add = 0;
+  foreach ($CUR as $x) { if (is_array($x) && !empty($x['viaSrv']) && empty($have[(string) ($x['no'] ?? '')]) && strtotime((string) ($x['at'] ?? '')) > time() - 30 * 86400) { $IN[] = $x; $add++; } }
+  return $add ? json_encode($IN, JSON_UNESCAPED_UNICODE) : $v;
 }
 function stripe_sk($db) { $r = kv_get($db, '__stripe'); $j = $r ? (json_decode($r['v'], true) ?: []) : []; return (string) ($j['sk'] ?? ''); }
 function stripe_api($sk, $method, $path, $form, &$code) {
@@ -990,7 +1019,7 @@ switch ($a) {
       $v = $it['v'] ?? null;
       if (!empty($it['backup'])) { $old = kv_get($db, $k); if ($old && $old['v'] !== $v) { $s = $db->prepare('INSERT INTO nofa_backup (k, v, t) VALUES (?, ?, ?)'); $s->execute([$k, $old['v'], now_ms()]); } }
       if ($v === null) { $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute([$k]); $done[$k] = now_ms(); }
-      else { $v0 = (string) $v; if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
+      else { $v0 = (string) $v; if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } elseif (strpos($k, 'noa-ws-orders|') === 0) { $v = ws_put_keep($db, $k, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
     }
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { try { stock_from_invoices($db); } catch (Throwable $e) {} }
@@ -1021,7 +1050,7 @@ switch ($a) {
       $kk0 = (string) ($it['k'] ?? ''); if (!preg_match($em !== '' ? '/^noa-(accounts|orders|(ws-orders|chat|members|deposit|depsign|rewards)\|.+)$/' : '/^noa-orders$/', $kk0)) { $GLOBALS['__secrej'] = ($GLOBALS['__secrej'] ?? 0) + 1; continue; }
       $kind = substr((string) ($it['kind'] ?? 'key'), 0, 20); $data = json_encode(['k' => $it['k'] ?? '', 'v' => $it['v'] ?? null, 'tok' => $tok], JSON_UNESCAPED_UNICODE);
       if (strlen($data) > 400000) { continue; }
-      $ins->execute([$kind, $em, hash('sha256', $em . '|' . $data), $data, $ip, now_ms()]); if ($ins->rowCount() > 0) { $n++; $kk = (string) ($it['k'] ?? ''); if (preg_match('/^noa-(ws-orders|chat|accounts|orders|city-req|deposit|depsign|rewards)/', $kk, $mm)) { $ev[$mm[1]] = 1; if ($mm[1] === 'ws-orders' && $em !== '') { try { pn_wso($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['ws-orders']); } elseif ($mm[1] === 'orders') { try { pn_retail($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['orders']); } } }
+      $ins->execute([$kind, $em, hash('sha256', $em . '|' . $data), $data, $ip, now_ms()]); if ($ins->rowCount() > 0) { $n++; $kk = (string) ($it['k'] ?? ''); if (preg_match('/^noa-(ws-orders|chat|accounts|orders|city-req|deposit|depsign|rewards)/', $kk, $mm)) { $ev[$mm[1]] = 1; if ($mm[1] === 'ws-orders' && $em !== '') { try { pn_wso($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['ws-orders']); try { ws_submit_apply($db, $em, $tok, $kk, $it['v'] ?? null); } catch (Throwable $e) {} } elseif ($mm[1] === 'orders') { try { pn_retail($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['orders']); } } }
     }
     if (!empty($GLOBALS['__secrej'])) { sec_log($db, 'submit_reject', 3); }
     if (!empty($ev)) { $TT = ['ws-orders' => ['🏪 Մեծածախ պատվեր', 'Նոր կամ թարմացված մեծածախ պատվեր'], 'orders' => ['🛒 Նոր պատվեր', 'Նոր մանրածախ պատվեր'], 'chat' => ['💬 Նոր նամակ', 'Հաճախորդը գրել է ձեզ'], 'accounts' => ['👤 Նոր գրանցում', 'Նոր կամ թարմացված հաճախորդի հաշիվ'], 'city-req' => ['📍 Նոր քաղաքի հայտ', 'Հաճախորդը առաջարկել է քաղաք'], 'deposit' => ['🤝 Դեպոզիտ', 'Դեպոզիտի թարմացում'], 'depsign' => ['✍️ Ստորագրություն', 'Խանութը ստորագրել է'], 'rewards' => ['🎁 Անվճար տուփի հայտ', 'Հաճախորդը ընտրել է անվճար տուփ']];
