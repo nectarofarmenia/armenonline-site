@@ -452,5 +452,5 @@ var cache=null;try{cache=JSON.parse(sessionStorage.getItem("noa-ads-c")||"null")
 if(cache&&Date.now()-cache.t<600000){CFG=cache.c;start();pageEv();}
 else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){CFG=(j&&j.ok&&j.cfg)||{};try{sessionStorage.setItem("noa-ads-c",JSON.stringify({t:Date.now(),c:CFG}))}catch(e){}start();pageEv();}).catch(function(){});}
 })();</script>
-<script src="a11y.js?v=1" defer></script>
+<script src="a11y.js?v=2" defer></script>
 </body></html>

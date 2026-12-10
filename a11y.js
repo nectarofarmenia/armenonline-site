@@ -144,8 +144,8 @@
     }
     /* footer link next to Privacy */
     var pv = CFG.footer === false ? [] : D.querySelectorAll('footer a[href="Legal.html#privacy"], a[href="Legal.html#privacy"]'); for (var j = 0; j < pv.length; j++) {
-      var a = pv[j]; if (a.closest("#nofa-consent,[class*=consent],[class*=cookie],.mob-panel,#nofa-a11y-panel") || (a.nextElementSibling && a.nextElementSibling.classList.contains("nofa-a11y-fl"))) { continue; }
-      var c = a.cloneNode(false); c.href = STMT; c.className = (a.className ? a.className + " " : "") + "nofa-a11y-fl"; c.removeAttribute("data-dc-tpl"); c.textContent = tt().stmt; a.parentNode.insertBefore(c, a.nextSibling);
+      var a = pv[j]; if (a.closest("#nofa-consent,[class*=consent],[class*=cookie],.mob-panel,#nofa-a11y-panel") || (a.nextElementSibling && (a.nextElementSibling.classList.contains("nofa-a11y-fl") || a.nextElementSibling.classList.contains("nofa-a11y-sep")))) { continue; }
+      var c = a.cloneNode(false); c.href = STMT; c.className = (a.className ? a.className + " " : "") + "nofa-a11y-fl"; c.removeAttribute("data-dc-tpl"); c.textContent = tt().stmt; var sp = D.createElement("span"); sp.setAttribute("aria-hidden", "true"); sp.className = "nofa-a11y-sep"; sp.textContent = " · "; a.parentNode.insertBefore(sp, a.nextSibling); a.parentNode.insertBefore(c, sp.nextSibling);
     }
     /* scrollable areas must be reachable by keyboard (WCAG 2.1.1) */
     var sc = D.querySelectorAll('.of-bd,.fn-wrap,[style*="overflow-x: auto"],[style*="overflow-x:auto"],[style*="overflow: auto"],[style*="overflow:auto"],[style*="overflow-y: auto"],[style*="overflow-y:auto"]');
