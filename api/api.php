@@ -46,22 +46,8 @@ if (!kv_get($db, '__mig_wshist1')) { kv_put($db, '__mig_wshist1', '1'); try { ws
 if (!kv_get($db, '__mig_stk_calls1')) { kv_put($db, '__mig_stk_calls1', '1'); try { stock_from_calls($db); } catch (Throwable $e) {} }
 if (!kv_get($db, '__mig_ga1')) { kv_put($db, '__mig_ga1', '1'); try { $c0 = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($c0['ga'])) { $c0['ga'] = 'G-Q45C7456ZS'; kv_put($db, '__ads', json_encode($c0)); } } catch (Throwable $e) {} }
 if (!kv_get($db, '__mig_pixel1')) { kv_put($db, '__mig_pixel1', '1'); try { $c0 = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($c0['pixel'])) { $c0['pixel'] = '1907536647068672'; kv_put($db, '__ads', json_encode($c0)); } } catch (Throwable $e) {} }
-if (!kv_get($db, '__mig_vosk_addr')) { kv_put($db, '__mig_vosk_addr', '1'); try {
-  $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $chA = false;
-  foreach ($A as $k => $r) { if (is_array($r) && preg_replace('/[^a-z]/', '', strtolower((string) ($r['biz'] ?? ''))) === 'voskevazmarket') { $A[$k]['addr'] = '1317 E Colorado St'; $A[$k]['city'] = 'Glendale'; $A[$k]['state'] = 'CA'; $A[$k]['zip'] = '91205'; $chA = true; } }
-  if ($chA) { kv_put($db, 'noa-accounts', json_encode($A, JSON_UNESCAPED_UNICODE)); }
-  $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true);
-  if (is_array($C)) { if (!isset($C['cprof']) || !is_array($C['cprof'])) { $C['cprof'] = []; } $pk = 'voskevazmarket|w'; if (!isset($C['cprof'][$pk]) || !is_array($C['cprof'][$pk])) { $C['cprof'][$pk] = []; } $C['cprof'][$pk]['addr'] = '1317 E Colorado St, Glendale, CA 91205'; kv_put($db, 'noa-cost-v2', json_encode($C, JSON_UNESCAPED_UNICODE)); }
-} catch (Throwable $e) {} }
 if (!kv_get($db, '__acc_bump1')) { kv_put($db, '__acc_bump1', '1'); $r9 = kv_get($db, 'noa-accounts'); if ($r9) { kv_put($db, 'noa-accounts', $r9['v']); } }
 if (!kv_get($db, '__acc_gone')) { kv_put($db, '__acc_gone', json_encode(['gary-s-mom-s-bakery.pending@nectarofarmenia.com|biz'])); }
-if (kv_get($db, '__mig_stores2') && !kv_get($db, '__mig_gary_em')) { kv_put($db, '__mig_gary_em', '1'); try { cinvite_do($db, ['acc' => ['type' => 'biz', 'biz' => "Gary's Mom's Bakery", 'email' => 'garysmomsbakery@gmail.com'], 'importName' => "Gary's Mom's Bakery"], $https); } catch (Throwable $e) {} }
-if (kv_get($db, '__mig_stores1') && !kv_get($db, '__mig_stores2')) { kv_put($db, '__mig_stores2', '1'); try { foreach (['gary-s-mom-s-bakery', 'voskevaz-market'] as $sl2) { $k2 = 'noa-ws-orders|' . $sl2 . '.pending@nectarofarmenia.com'; $L2 = json_decode((kv_get($db, $k2) ?: ['v' => '[]'])['v'], true) ?: []; $L2 = array_values(array_filter($L2, function ($o) { return !(is_array($o) && !empty($o['imported'])); })); kv_put($db, $k2, json_encode($L2, JSON_UNESCAPED_UNICODE)); }
-  foreach (["Gary's Mom's Bakery", 'Voskevaz Market'] as $sn2) { $sl2 = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($sn2)), '-'); cinvite_do($db, ['acc' => ['type' => 'biz', 'biz' => $sn2, 'email' => $sl2 . '.pending@nectarofarmenia.com'], 'importName' => $sn2, 'noEmail' => 1], $https); } } catch (Throwable $e) {} }
-if (!kv_get($db, '__mig_stores1')) { kv_put($db, '__mig_stores1', '1'); try { $cv9 = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: [];
-  foreach (["Gary's Mom's Bakery", 'Voskevaz Market'] as $sn) { $slug = preg_replace('/[^a-z0-9]+/', '-', strtolower($sn)); $slug = trim($slug, '-'); $ph = ''; $ad = ''; $ci = '';
-    foreach ((array) ($cv9['calls'] ?? []) as $c9) { if (is_array($c9) && ($c9['type'] ?? '') === 'w' && preg_replace('/[^a-z0-9]/', '', strtolower((string) ($c9['name'] ?? ''))) === preg_replace('/[^a-z0-9]/', '', strtolower($sn))) { if ($ph === '' && !empty($c9['phone'])) { $ph = (string) $c9['phone']; } if ($ad === '' && !empty($c9['addr'])) { $ad = (string) $c9['addr']; } if ($ci === '' && !empty($c9['city'])) { $ci = (string) $c9['city']; } } }
-    cinvite_do($db, ['acc' => ['type' => 'biz', 'biz' => $sn, 'email' => $slug . '.pending@nectarofarmenia.com', 'phone' => $ph, 'addr' => $ad, 'city' => $ci ?: 'Glendale', 'note' => 'Ստեղծված առանց email-ի · հրավիրելու համար գրեք խանութի email-ը'], 'importName' => $sn, 'noEmail' => 1], $https); } } catch (Throwable $e) {} }
 $SHARED = '/^noa-(accounts|orders|ws-orders(\|.*)?|chat(\|.*)?|cost-v2|inv2|invites(\|.*)?|drivers|paycfg|admin-ov|stock|stock-full|stock-pcs|soldout|apri-lots|prod|theme-sel|theme-dates|notify|cities|city-req|members\|.*|deposit\|.*|depsign\|.*|rewards\|.*|refs|geo|invoices|dlv)$/';
 $PUBLIC = ['noa-theme-sel', 'noa-theme-dates', 'noa-stock', 'noa-stock-pcs', 'noa-stock-full', 'noa-soldout', 'noa-cities', 'noa-paycfg'];
 function kv_get($db, $k) { $s = $db->prepare('SELECT v, t FROM nofa_kv WHERE k = ?'); $s->execute([$k]); $r = $s->fetch(PDO::FETCH_ASSOC); return $r ?: null; }
@@ -727,10 +713,6 @@ if ($__c) { $__v = json_decode($__c['v'], true); if (is_array($__v) && empty($__
     if ($__p['id'] === 'gata') { $__p['pr'][3] = 1.5; }
     if ($__p['id'] === 'pelmeni') { $__p['pr'][2] = 22; $__p['pr'][3] = 0; $__p['noBulk'] = true; } }
   unset($__p); $__v['prNov10'] = 1; kv_put($db, 'noa-cost-v2', json_encode($__v, JSON_UNESCAPED_UNICODE)); } }
-// One-time (Dec 2): invoice email of Gary's Mom's Bakery, set by Armen (Cost.html sets the same value in the admin's copy)
-$__g = kv_get($db, '__mig_invem1'); if (!$__g) { $__cc = kv_get($db, 'noa-cost-v2'); $__cv = $__cc ? (json_decode($__cc['v'], true) ?: []) : null;
-  if (is_array($__cv)) { if (!isset($__cv['cprof']) || !is_array($__cv['cprof'])) { $__cv['cprof'] = []; } $__gq = is_array($__cv['cprof']['garysmomsbakery|w'] ?? null) ? $__cv['cprof']['garysmomsbakery|w'] : []; if (empty($__gq['invEmail'])) { $__gq['invEmail'] = 'pay.momsglendale@gmail.com'; $__gq['invEmailT'] = now_ms(); $__cv['cprof']['garysmomsbakery|w'] = $__gq; kv_put($db, 'noa-cost-v2', json_encode($__cv, JSON_UNESCAPED_UNICODE)); } }
-  kv_put($db, '__mig_invem1', '1'); }
 // One-time payment details update (Nov 10): Zelle by phone only; Bank of America routing numbers (public bank numbers). The account number is entered by the owner in Admin → Settings.
 $__c = kv_get($db, 'noa-paycfg'); $__v = $__c ? (json_decode($__c['v'], true) ?: []) : [];
 if (empty($__v['payNov10'])) {
