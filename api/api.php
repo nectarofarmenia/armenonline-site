@@ -172,9 +172,19 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
     if (!$L) { continue; } $allPcs = $anyPcs; $items = []; foreach ($L as $x) { $cv1 = $allPcs && !$x[2]; $items[] = [$x[0], $cv1 ? $x[1] * $x[3] : $x[1], round($cv1 ? $x[4] / $x[3] : $x[4], 4)]; } // [product, qty, price per unit as written in the cost sheet]
     // we deliver only after payment (deposit goods are tracked apart), so every past phone order counts as paid
     $pmL = ['cash' => 'Cash', 'zelle' => 'Zelle', 'card' => 'Card', 'book' => 'Paid'][(string) ($c['pay'] ?? '')] ?? 'Paid';
-    if (isset($have[$no])) { $j = $have[$no] - 1; $o1 = $RO[$j]; if (!is_array($o1) || empty($o1['imported'])) { continue; } $n1 = array_merge($o1, ['items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2)]); $n1['paid'] = true; $n1['pm'] = $pmL; unset($n1['payProc'], $n1['payDue']); if ($n1 != $o1) { $RO[$j] = $n1; $upd++; } continue; } $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
+    $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
+    // status from the delivery day (LA date): past = delivered, today = on the way, later = approved with the day set
+    $td = (new DateTime('now', new DateTimeZone('America/Los_Angeles')))->format('Y-m-d'); $stD = !empty($c['past']) || substr($iso, 0, 10) < $td ? 2 : (substr($iso, 0, 10) === $td ? 1 : 0);
+    if (isset($have[$no])) { $j = $have[$no] - 1; $o1 = $RO[$j]; if (!is_array($o1) || empty($o1['imported'])) { continue; } $n1 = array_merge($o1, ['items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2)]); $n1['paid'] = true; $n1['pm'] = $pmL; unset($n1['payProc'], $n1['payDue']);
+      // the owner moved the delivery day on the cost page → the store sees the new day and status; otherwise a passed day turns into «delivered»
+      if ((string) ($o1['date'] ?? '') !== $iso) { $n1['date'] = $iso; $n1['reqDate'] = $iso; $n1['st'] = $stD; } elseif ($stD > (int) ($o1['st'] ?? 0)) { $n1['st'] = $stD; }
+      if ($n1 != $o1) { $RO[$j] = $n1; $upd++; } continue; }
     if (is_array($rec)) { if (empty($rec['phone']) && !empty($c['phone'])) { $rec['phone'] = mb_substr((string) $c['phone'], 0, 40); } if (empty($rec['addr']) && !empty($c['addr'])) { $rec['addr'] = mb_substr((string) $c['addr'], 0, 160); } }
-    $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => !empty($c['past']) || substr($iso, 0, 10) < gmdate('Y-m-d') ? 2 : 1, 'ap' => 'approved', 'paid' => true, 'pm' => $pmL, 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = count($RO); $imp++; }
+    $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => $stD, 'ap' => 'approved', 'paid' => true, 'pm' => $pmL, 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone']; $have[$no] = count($RO); $imp++; }
+  // a phone order deleted on the cost page leaves the store's history too (only when its source order is gone from the whole sheet; at most 5 per run, old list kept in backup)
+  $allNo = []; foreach ((array) ($cv['calls'] ?? []) as $c) { if (is_array($c)) { $allNo['NofA-T-' . strtoupper(substr(md5((string) ($c['id'] ?? json_encode($c))), 0, 6))] = 1; } }
+  $gone = []; if ($allNo) { foreach ($RO as $i0 => $o0) { if (is_array($o0) && !empty($o0['imported']) && ($o0['src'] ?? '') === 'phone' && !isset($allNo[(string) ($o0['no'] ?? '')])) { $gone[] = $i0; } } }
+  if ($gone && count($gone) <= 5) { $old0 = kv_get($db, $ok0); if ($old0) { try { $db->prepare('INSERT INTO nofa_backup (k, v, t) VALUES (?, ?, ?)')->execute([$ok0, $old0['v'], now_ms()]); } catch (Throwable $e) {} } foreach ($gone as $i0) { unset($RO[$i0]); } $RO = array_values($RO); $upd++; }
   if ($imp || $upd) { usort($RO, function ($x, $y) { return strcmp((string) ($x['date'] ?? ''), (string) ($y['date'] ?? '')); }); kv_put($db, $ok0, json_encode($RO, JSON_UNESCAPED_UNICODE)); }
   if ($cprofKey && strtolower((string) ($cv['cprof'][$cprofKey]['em'] ?? '')) !== strtolower($em)) { $cv['cprof'][$cprofKey]['em'] = $em; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   return $imp;
@@ -1010,6 +1020,7 @@ switch ($a) {
     $b = json_decode(file_get_contents('php://input'), true) ?: []; $ref = substr(preg_replace('/[^A-Za-z0-9:_\-]/', '', (string) ($b['ref'] ?? '')), 0, 60);
     if ($ref === '' || !is_array($b['items'] ?? null)) { out(['ok' => false, 'err' => 'bad']); }
     $did = stock_out($db, $ref, array_slice($b['items'], 0, 30));
+    if ($did) { $D0 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; stock_log($db, $ref, (array) ($D0[$ref]['a'] ?? [])); } // phone orders saved/deleted on the cost page show in the agents' stock audit too
     out(['ok' => true, 'did' => $did, 'stock' => json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true), 'pcs' => json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true), 't' => ['noa-stock' => (kv_get($db, 'noa-stock') ?: ['t' => 0])['t'], 'noa-stock-pcs' => (kv_get($db, 'noa-stock-pcs') ?: ['t' => 0])['t']]]);
   case 'ads_cfg': // anyone: public ad/analytics IDs (these IDs are public by nature; no secrets)
     $c = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; out(['ok' => true, 'cfg' => ['pixel' => (string) ($c['pixel'] ?? ''), 'ga' => (string) ($c['ga'] ?? ''), 'ads' => (string) ($c['ads'] ?? ''), 'adsLabel' => (string) ($c['adsLabel'] ?? '')]]);
