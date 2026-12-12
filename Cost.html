@@ -449,7 +449,7 @@ button.cn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:
         var localDirty = lv != null && mk.h !== h(lv);
         if (localDirty && k === "noa-accounts") { var LA = J(k, {}), SA = {}; try { SA = JSON.parse(sv || "{}") || {}; } catch (e0) {} var MA = {}; Object.keys(SA).forEach(function (q) { MA[q] = SA[q]; }); Object.keys(LA).forEach(function (q) { var l = LA[q], r = SA[q]; if (!r) { if (l && l.noEmail) { return; } MA[q] = l; return; } var lt = Date.parse((l && (l.decidedAt || l.createdAt)) || "") || 0, rt = Date.parse((r && (r.decidedAt || r.createdAt)) || "") || 0; MA[q] = lt > rt ? Object.assign({}, r, l) : Object.assign({}, l, r); }); var ms = JSON.stringify(MA); if (ms !== lv) { LS(k, ms); changed = true; } m[k] = { h: h(sv), t: j.kv[k].t }; return; }
         if (localDirty && !firstDevice && /^noa-ws-orders\|/.test(k)) { var svL = JSON.parse(sv || "[]") || [], svNo = {}; svL.forEach(function (x) { if (x && x.no) { svNo[x.no] = 1; } }); var mg = JSON.stringify(mergeList(J(k, []).filter(function (x) { return !(x && x.imported && !svNo[x.no]); }), svL, true)); if (mg !== lv) { LS(k, mg); changed = true; } m[k] = { h: h(sv), t: j.kv[k].t }; return; }
-        if (firstDevice && lv != null) { if (String(lv).length > String(sv).length) { toPush.push({ k: k, v: lv, backup: true }); return; } }
+        if (firstDevice && lv != null) { /* new device: the server copy always wins; local seed data is pushed only when the server has nothing */ if (sv == null || sv === "" || sv === "[]" || sv === "{}") { toPush.push({ k: k, v: lv, backup: true }); return; } }
         else if (localDirty && mk.t && mk.t >= j.kv[k].t) { return; }
         LS(k, sv); m[k] = { h: h(sv), t: j.kv[k].t }; changed = true; });
       m.__t = Math.max(m.__t || 0, j.now || 0);
@@ -458,7 +458,7 @@ button.cn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:
       return (toPush.length ? req("put", { items: toPush }).then(function (r) { var m2 = meta(); Object.keys(r.t || {}).forEach(function (k) { m2[k] = { h: h(LG(k)), t: r.t[k] }; }); setMeta(m2); }) : Promise.resolve()).then(function () { return changed; }); });
   }
   function adminPush() {
-    if (busy) { return Promise.resolve(); } var g0 = window.__nofaLsGen || 0; if (window.__nofaPushedGen === g0 && Date.now() - (window.__nofaPushT || 0) < 60000) { return Promise.resolve(); } window.__nofaPushedGen = g0; window.__nofaPushT = Date.now(); var m = meta(), items = [];
+    if (busy || !meta().__init) { return Promise.resolve(); } var g0 = window.__nofaLsGen || 0; if (window.__nofaPushedGen === g0 && Date.now() - (window.__nofaPushT || 0) < 60000) { return Promise.resolve(); } window.__nofaPushedGen = g0; window.__nofaPushT = Date.now(); var m = meta(), items = [];
     sharedKeys().forEach(function (k) { var v = LG(k); if (!m[k] || m[k].h !== h(v)) { items.push({ k: k, v: v }); } });
     Object.keys(m).forEach(function (k) { if (k.indexOf("__") !== 0 && SHARED.test(k) && LG(k) == null && m[k].h) { items.push({ k: k, v: null }); } });
     if (!items.length) { return Promise.resolve(); }
@@ -572,7 +572,7 @@ button.cn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:
     setTimeout(function () { drvSync().then(function (n) { if (n) { return adminPush().then(function () { if (idle()) { location.reload(); } }); } }); }, 6000);
     setInterval(function () { drvSync().then(function (n) { if (n) { return adminPush().then(function () { if (idle()) { location.reload(); } }); } }); }, 60000);
     setInterval(function () { if (!idle()) { return; } adminPull(false).then(function (c) { if (c && idle()) { location.reload(); } }).catch(function () {}); }, 45000);
-    window.addEventListener("beforeunload", function () { try { var m = meta(), items = []; sharedKeys().forEach(function (k) { var v = LG(k); if (!m[k] || m[k].h !== h(v)) { items.push({ k: k, v: v }); } }); if (items.length) { fetch(API + "?a=put", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items }) }); } } catch (e) {} });
+    window.addEventListener("beforeunload", function () { try { var m = meta(), items = []; if (!m.__init) { return; } sharedKeys().forEach(function (k) { var v = LG(k); if (!m[k] || m[k].h !== h(v)) { items.push({ k: k, v: v }); } }); if (items.length) { fetch(API + "?a=put", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items }) }); } } catch (e) {} });
   }
 
   /* ---------- CUSTOMER sync ---------- */
@@ -649,7 +649,8 @@ var CH = [["Մանրածախ · տուփ","rp"],["Մանրածախ · հատ","r
 var LBL=["Մանրածախ<br>տուփով","Մանրածախ<br>հատով","Մեծածախ<br>տուփով","Մեծածախ<br>հատով"];var LBLT=["Մանրածախ տուփով","Մանրածախ հատով","Մեծածախ տուփով","Մեծածախ հատով"];
 var S;
 function clone(o){return JSON.parse(JSON.stringify(o));}
-function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.ing&&o.prod){return o;}}}catch(e){}var d=clone(DEF);d.month={};d.tab="prod";
+function load(){var keep=null;try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.ing&&o.prod){return o;}if(o&&typeof o==="object"&&!Array.isArray(o)){keep=o;}}}catch(e){}var d=clone(DEF);d.month={};d.tab="prod";
+  /* an incomplete sheet (no ing/prod) is completed from DEF; its own data (phone orders, profiles…) is never dropped */ if(keep){Object.keys(keep).forEach(function(k){if(keep[k]!=null){d[k]=keep[k];}});if(!Array.isArray(d.ing)||!d.ing.length){d.ing=clone(DEF.ing);}if(!Array.isArray(d.prod)||!d.prod.length){d.prod=clone(DEF.prod);}return d;}
   try{var o1=JSON.parse(localStorage.getItem("noa-cost-v1")||"null");if(o1&&o1.ing&&o1.prod){d.ing=o1.ing;if(o1.fixed){d.fixed=o1.fixed;}d.prod.forEach(function(p){var q=o1.prod.filter(function(x){return x.id===p.id;})[0];if(!q){return;}["labor","batch","pieceG","rec"].forEach(function(k){if(q[k]!=null){p[k]=q[k];}});if(q.pack>=0.5){p.packCost=q.pack;}});}}catch(e){}
   return d;}
 S=load();if(!S.month){S.month={};}if(!S.lbv){S.wu="lb";S.lbv=1;}if(!S.nocumin){S.ing=S.ing.filter(function(g){return g[0]!=="cumin";});S.prod.forEach(function(p){p.rec=p.rec.filter(function(r){return r[0]!=="cumin";});});S.nocumin=1;}
