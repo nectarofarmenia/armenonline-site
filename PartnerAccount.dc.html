@@ -2857,6 +2857,6 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
     app: function () { window.open(iOS ? AS : GP, "_blank", "noopener"); }, vcf: function () { mark("vcf"); var l = String(J("noa-lang", "hy") || "hy"); location.href = "/nectar-" + (l === "hy" ? "hy" : "en") + ".vcf"; } };
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#apri-"]'); if (!a) { return; } e.preventDefault(); var id = a.getAttribute("href").slice(6); if (ACT[id]) { ACT[id](); } }, true);
 })();</script>
-<script src="a11y.js?v=2" defer></script>
+<script src="a11y.js?v=3" defer></script>
 </body>
 </html>

@@ -66,6 +66,7 @@
     "html.nofa-a-still *,html.nofa-a-still *::before,html.nofa-a-still *::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}",
     "html.nofa-a-still .nt-snow{display:none !important}",
     ".card3d-dark{background-color:#22604C}",
+    ".nofa-a11y-fb{background:none;border:0;padding:4px 6px;min-height:24px;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;opacity:.9}",
     ".mob-link.nofa-a11y-mi{background:none;border:none;color:inherit;font-family:inherit;cursor:pointer;text-align:center;width:100%;opacity:1 !important;animation:none !important;display:block}"
   ].join("\n");
   (D.head || H).appendChild(css);
@@ -78,7 +79,7 @@
 
   /* ---- panel ---- */
   var fab, panel, lastFocus;
-  function lbl(el) { if (el.classList.contains("nb-i") || el.classList.contains("hmItem")) { el.innerHTML = "<span aria-hidden=\"true\">♿</span><span>" + tt().btn + "</span>"; } else { el.textContent = "♿ " + tt().btn; } }
+  function lbl(el) { if (el.classList.contains("nb-i") || el.classList.contains("hmItem") ) { el.innerHTML = "<span aria-hidden=\"true\">♿</span><span>" + tt().btn + "</span>"; } else { el.textContent = "♿ " + tt().btn; } }
   function relabel() {
     if (fab) { fab.setAttribute("aria-label", tt().btn); fab.title = tt().btn; }
     var mi = D.querySelectorAll(".nofa-a11y-mi"); for (var i = 0; i < mi.length; i++) { lbl(mi[i]); }
@@ -142,6 +143,8 @@
     var hm = D.querySelectorAll(".hMenu"); for (var u = 0; u < hm.length; u++) {
       if (!hm[u].querySelector(".nofa-a11y-mi")) { var hb = D.createElement("button"); hb.type = "button"; hb.className = "hmItem nofa-a11y-mi"; hb.setAttribute("role", "menuitem"); lbl(hb); var lab = hm[u].querySelector(".hmLab"); hm[u].insertBefore(hb, lab || null); }
     }
+    /* footer: a ♿ button that opens the settings, next to the statement link */
+    var fl = D.querySelectorAll(".nofa-a11y-fl"); for (var f2 = 0; f2 < fl.length; f2++) { var nx = fl[f2].nextElementSibling; if (!(nx && nx.classList.contains("nofa-a11y-fb"))) { var fbtn = D.createElement("button"); fbtn.type = "button"; fbtn.className = "nofa-a11y-mi nofa-a11y-fb"; lbl(fbtn); fl[f2].parentNode.insertBefore(fbtn, fl[f2].nextSibling); } }
     /* footer link next to Privacy */
     var pv = CFG.footer === false ? [] : D.querySelectorAll('footer a[href="Legal.html#privacy"], a[href="Legal.html#privacy"]'); for (var j = 0; j < pv.length; j++) {
       var a = pv[j]; if (a.closest("#nofa-consent,[class*=consent],[class*=cookie],.mob-panel,#nofa-a11y-panel") || (a.nextElementSibling && (a.nextElementSibling.classList.contains("nofa-a11y-fl") || a.nextElementSibling.classList.contains("nofa-a11y-sep")))) { continue; }
@@ -164,7 +167,7 @@
     setLang(); skip();
     fab = D.createElement("button"); fab.type = "button"; fab.id = "nofa-a11y-fab"; fab.textContent = "♿"; fab.setAttribute("aria-haspopup", "dialog"); fab.setAttribute("aria-expanded", "false");
     fab.addEventListener("click", function () { if (panel && !panel.hidden) { closeP(); } else { openP(); } });
-    if (CFG.fab !== false) { D.body.appendChild(fab); } /* fab:false = only the ☰ menu item (Chef Apri) */
+    if (CFG.fab === true) { D.body.appendChild(fab); } /* no floating button (Armen): the settings open from the ☰ menu, the account side menu and the footer */
     relabel(); fixes();
     var to = 0; new MutationObserver(function () { if (to) { return; } to = setTimeout(function () { to = 0; fixes(); setLang(); }, 400); }).observe(D.body, { childList: true, subtree: true });
     D.addEventListener("click", function () { setTimeout(setLang, 350); });
