@@ -250,7 +250,9 @@ function apri_watch($db, $force = false) {
         if ($dp >= 1) { $out[] = ['📦 Chef Apri · փաթեթավորում', $nm . '՝ +' . (int) $dp . ' հատ փաթեթավորվեց · չփաթեթավորված մնաց՝ ' . (int) $u, 'Admin.dc.html#stock']; } }
       $mk[$id] = $m; $pkd[$id] = $pp; $un[$id] = $u; $nmm[$id] = $nm; }
     $P['m'] = $mk; $P['p'] = $pkd; $P['u'] = $un; $P['n'] = $nmm ?? [];
-    // warehouse: unpacked pieces are Chef Apri's own count, set here on the server (no admin page needed)
+    // warehouse: packing done in Chef Apri moves pieces into boxes here on the server (once per lot, no admin page needed),
+    // then unpacked pieces are Chef Apri's own count
+    try { apri_lots_apply($db, (array) ($sk['lots'] ?? [])); } catch (Throwable $e) {}
     try { apri_loose_set($db, (array) $sk['products']); } catch (Throwable $e) {} }
   $c2 = 0; $since = (string) ($P['ds'] ?? gmdate('c', time() - 3600)); $r2 = apri_rpc('nofa_delivery_status', ['p_token' => $t['v'], 'p_since' => $since], $c2); $ds = json_decode((string) $r2, true);
   if (is_array($ds)) { $seen = (array) ($P['dn'] ?? []); $mx = $since;
@@ -686,6 +688,19 @@ function sec_log($db, $type, $alertAt = 0) { // security events by day for the a
 }
 // Warehouse → Chef Apri, done by the server itself whenever the stock keys change (no admin page needs to be open).
 // Same shape as the admin page's push: 11 fixed products, packs + loose pieces + pieces per pack.
+// Chef Apri lots (packed boxes): each new or changed lot adds/removes boxes in noa-stock once; noa-apri-lots remembers lot id → packs counted
+function apri_lots_apply($db, $lots) {
+  $r0 = kv_get($db, 'noa-apri-lots'); $AL = $r0 ? (json_decode($r0['v'], true) ?: []) : null; $first = !is_array($AL); if ($first) { $AL = []; }
+  $S = json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true); if (!is_array($S) || count($S) !== 11) { $S = array_fill(0, 11, 0); }
+  $P = [12, 1, 1, 1, 10, 35, 10, 10, 6, 6, 6]; $it0 = apri_stock_items($db); if ($it0) { foreach ($it0 as $x) { $P[$x['i']] = max(1, (float) $x['perPack']); } }
+  $chS = false; $chA = $first;
+  foreach ((array) $lots as $lt) { if (!is_array($lt) || empty($lt['id']) || ($lt['type'] ?? '') === 'bulk') { continue; } $id = (string) $lt['id']; $n = (int) round((float) ($lt['packs'] ?? 0)); $pi = apri_idx($lt['name'] ?? '');
+    if ($first) { $AL[$id] = $n; continue; } if ($pi < 0 || $P[$pi] <= 1) { if (!array_key_exists($id, $AL)) { $AL[$id] = $n; $chA = true; } continue; }
+    $prev = array_key_exists($id, $AL) ? (int) $AL[$id] : 0; $dn = $n - $prev; if (!$dn) { continue; }
+    $S[$pi] = max(0, (float) ($S[$pi] ?? 0) + $dn); $AL[$id] = $n; $chS = true; $chA = true; stock_log($db, 'lot:' . substr($id, 0, 8), [[$pi, $dn, 0]]); }
+  if ($chA) { kv_put($db, 'noa-apri-lots', json_encode($AL ?: new stdClass())); } if ($chS) { kv_put($db, 'noa-stock', json_encode(array_values($S))); apri_stock_sync($db); }
+  return $chS;
+}
 function apri_stock_items($db) {
   $S = json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true); if (!is_array($S) || count($S) !== 11) { return null; }
   $L = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (!is_array($L) || count($L) !== 11) { $L = array_fill(0, 11, 0); }
