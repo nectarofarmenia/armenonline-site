@@ -231,10 +231,10 @@ function stock_audit($db) {
   $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $DN = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $ivMiss = [];
   foreach ((array) ($IV['list'] ?? []) as $v) { if (!is_array($v) || !empty($v['auto']) || !empty($v['ord']) || in_array((string) ($v['st'] ?? ''), ['draft', 'void'], true) || strcmp((string) ($v['created'] ?? ''), '2026-12-05') < 0) { continue; } $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')); if (!isset($DN['inv:' . $id])) { $ivMiss[] = (string) ($v['no'] ?? $id); } }
   if ($ivMiss) { $mis[] = ['hand_invoices_not_taken_from_stock' => $ivMiss]; }
-  return ['names' => pn_names(), 'packs' => $S, 'loose' => $L, 'apri_un' => $UN, 'pending_to_apri' => $PT, 'pending_orders' => count($P), 'pending_older_1h' => $old, 'sql_stock_out_missing' => $old > 0, 'mismatch' => $mis, 'last_apri_sync_min_ago' => $lw ? round((time() - $lw) / 60) : null, 'recent_moves' => array_slice((array) json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true), -15), 'ok' => !$mis && !$old && $lw > time() - 3 * 3600];
+  return ['names' => pn_names(), 'packs' => $S, 'loose' => $L, 'apri_un' => $UN, 'pending_to_apri' => $PT, 'pending_orders' => count($P), 'pending_older_1h' => $old, 'sql_stock_out_missing' => $old > 0, 'mismatch' => $mis, 'last_apri_sync_min_ago' => $lw ? round((time() - $lw) / 60) : null, 'sync_gap_before_feed_min' => $GLOBALS['__apri_before'] ?? null, 'recent_moves' => array_slice((array) json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true), -15), 'ok' => !$mis && !$old && $lw > time() - 3 * 3600];
 }
 function apri_watch($db, $force = false) {
-  $last = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (!$force && time() - $last < 40) { return ['skip' => 1]; } kv_put($db, '__apriw_t', (string) time());
+  $last = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (!$force && time() - $last < 40) { return ['skip' => 1, 'wait' => 40 - (time() - $last)]; } kv_put($db, '__apriw_t', (string) time());
   $t = kv_get($db, '__apri_token'); if (!$t) { return ['err' => 'no_token']; }
   $P = json_decode((kv_get($db, '__apriw') ?: ['v' => '{}'])['v'], true) ?: []; $first = empty($P); $out = [];
   try { stock_from_calls($db); } catch (Throwable $e) {}
@@ -876,8 +876,11 @@ switch ($a) {
   case 'push_test': // admin: send a test notification to all admin devices
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } push_admin($db, '🔔 Ծանուցումները աշխատում են', 'Nectar of Armenia · ադմին'); out(['ok' => true]);
   case 'apri_ping': // anyone (Chef Apri app after a save): check Chef Apri now; reads with our own token, takes no input
-    if (function_exists('fastcgi_finish_request')) { header('Content-Type: application/json'); echo '{"ok":true}'; fastcgi_finish_request(); try { apri_watch($db); } catch (Throwable $e) {} exit; }
-    $w = []; try { $w = apri_watch($db); } catch (Throwable $e) {} out(['ok' => true] + ($isAdmin ? $w : []));
+    $fin = function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : '');
+    if ($fin !== '') { header('Content-Type: application/json'); echo '{"ok":true}'; $fin(); try { $w = apri_watch($db); if (!empty($w['skip'])) { sleep(max(1, min(45, (int) ($w['wait'] ?? 40)))); apri_watch($db, true); } } catch (Throwable $e) {} exit; }
+    // 2026-12-13: a ping that arrives within 40 s of the previous check (e.g. packing right after a production approval) was dropped, so the site
+    // did not see the new packs until the next ping. Now it waits for the 40 s window to pass and checks again.
+    $w = []; try { $w = apri_watch($db); if (!empty($w['skip'])) { sleep(max(1, min(45, (int) ($w['wait'] ?? 40)))); $w = apri_watch($db, true); } } catch (Throwable $e) {} out(['ok' => true] + ($isAdmin ? $w : []));
   case 'push_hist': // admin: the last notices sent to the admin's phone (shown in the admin 🔔 list too)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $Q = json_decode((kv_get($db, '__pushq') ?: ['v' => '[]'])['v'], true) ?: []; out(['ok' => true, 'q' => array_slice($Q, 0, 60)]);
   case 'adm_badge': // admin: the number of unread notices now (app icon badge on the admin's iPhone app)
@@ -948,7 +951,8 @@ switch ($a) {
   case 'agent_post': // site agent (key): add a report / proposal / question to the owner's agent thread
     $AGH = '9cd31ccb3f827c86107a109ba384bd2ccf20f0b0980431d197c23c92266240bb'; $AGA = 'c07c120d8154cadce353c8cd33a8a574f467da61f9768e1b8724706fa81da197'; $ak = (string) ($_SERVER['HTTP_X_AGENT_KEY'] ?? ($_GET['k'] ?? '')); $agFrom = (strlen($ak) >= 20 && $a === 'agent_post' && hash_equals($AGA, hash('sha256', $ak))) ? 'apri' : 'nectar'; if (strlen($ak) < 20 || ($agFrom === 'nectar' && !hash_equals($AGH, hash('sha256', $ak)))) { sec_log($db, 'agent_auth_fail', 10); usleep(400000); out(['ok' => false, 'err' => 'auth'], 401); }
     $J = function ($k, $d) use ($db) { $r = kv_get($db, $k); return $r ? (json_decode($r['v'], true) ?? $d) : $d; };
-    if ($a === 'agent_feed') { try { apri_watch($db); } catch (Throwable $e) {} }
+    // how long the site had NOT checked Chef Apri before this feed (the feed itself syncs, which used to hide a stuck sync from the agent)
+    if ($a === 'agent_feed') { $GLOBALS['__apri_before'] = (function () use ($db) { $l = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); return $l ? round((time() - $l) / 60) : null; })(); try { apri_watch($db); } catch (Throwable $e) {} }
     if ($a === 'agent_feed' && ($_GET['diag'] ?? '') === 'err') { out(json_decode((kv_get($db, '__phperr') ?: ['v' => '[]'])['v'], true)); }
     if ($a === 'agent_feed' && ($_GET['diag'] ?? '') === 'ip') { $h = []; foreach ($_SERVER as $k => $v) { if (preg_match('/^(REMOTE_ADDR|HTTP_X_|HTTP_CF_|HTTP_TRUE_CLIENT|HTTP_FORWARDED|HTTP_VIA)/', $k)) { $h[$k] = substr((string) $v, 0, 120); } } out(['h' => $h]); }
     if ($a === 'agent_feed' && ($_GET['diag'] ?? '') === 'store') { $A0 = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; $o = []; foreach ($A0 as $k => $r) { if (is_array($r) && (($r['type'] ?? '') === 'biz')) { $o[] = [$r['biz'] ?? '', $r['addr'] ?? '', $r['city'] ?? '', $r['zip'] ?? '', $r['phone'] ?? '']; } } $C0 = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $p = []; foreach ((array) ($C0['cprof'] ?? []) as $k => $r) { if (substr($k, -2) === '|w' && is_array($r)) { $p[$k] = [$r['addr'] ?? '', $r['phone'] ?? '']; } } out(['acc' => $o, 'cprof' => $p, 'mig' => kv_get($db, '__mig_vosk_addr') ? 1 : 0]); }
@@ -1376,6 +1380,8 @@ switch ($a) {
   case 'pub': // anyone: public site settings (theme, stock, cities)
     // safety net: at most every 10 minutes a site visit re-checks the warehouse sent to Chef Apri (sends only if it changed)
     try { $ck = kv_get($db, '__apri_stock_chk'); if (!$ck || now_ms() - (int) $ck['t'] > 600000) { kv_put($db, '__apri_stock_chk', '1'); apri_stock_sync($db); } } catch (Throwable $e) {}
+    // second safety net (2026-12-13): if no Chef Apri check ran for 5 minutes, a site visit runs one after the page has its answer
+    try { $lw = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (time() - $lw > 300) { register_shutdown_function(function () use ($db) { if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); } elseif (function_exists('litespeed_finish_request')) { litespeed_finish_request(); } try { apri_watch($db); } catch (Throwable $e) {} }); } } catch (Throwable $e) {}
     $res = []; foreach ($PUBLIC as $k) { $r = kv_get($db, $k); if ($r) { $res[$k] = $r['v']; } }
     // wholesale prices from the admin cost/price page (prices only, never costs or recipes)
     $cr = kv_get($db, 'noa-cost-v2'); if ($cr) { $cv = json_decode($cr['v'], true) ?: []; $wp = []; $all = [];
