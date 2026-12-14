@@ -42,6 +42,9 @@ if (!kv_get($db, '__mig_rstinv1')) { $D0 = json_decode((kv_get($db, '__stock_don
   foreach ($fx as $rf => $q) { if (isset($D0[$rf]) && is_array($D0[$rf])) { $D0[$rf]['a'] = [[4, 0, $q]]; $hit++; } }
   if ($hit === 2) { kv_put($db, '__stock_done', json_encode($D0, JSON_UNESCAPED_UNICODE)); $L0 = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (is_array($L0) && count($L0) === 11 && (float) $L0[4] == 0) { $L0[4] = 800; kv_put($db, 'noa-stock-pcs', json_encode(array_values($L0))); } }
   kv_put($db, '__mig_rstinv1', '1'); }
+if (!kv_get($db, '__mig_rstinv2')) { $D0 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $hit = 0; $GLOBALS['__rstdiag'] = array_values(array_filter(array_keys($D0), function ($x) { return strpos($x, 'inv:') === 0; }));
+  foreach ($D0 as $rf => $o) { if (strpos($rf, 'inv:rst16v') === 0 || strpos($rf, 'inv:rst06h') === 0) { $D0[$rf]['a'] = [[4, 0, strpos($rf, 'inv:rst16v') === 0 ? 160 : 100]]; $hit++; } }
+  if ($hit === 2) { kv_put($db, '__stock_done', json_encode($D0, JSON_UNESCAPED_UNICODE)); $L0 = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (is_array($L0) && count($L0) === 11 && (float) $L0[4] == 0) { $L0[4] = 800; kv_put($db, 'noa-stock-pcs', json_encode(array_values($L0))); } kv_put($db, '__mig_rstinv2', '1'); } }
 if (!kv_get($db, '__mig_pel3')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
   if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); $cv['prPel2'] = 1; $cv['prPel3'] = 1; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   kv_put($db, '__mig_pel3', '1'); }
@@ -1104,6 +1107,7 @@ switch ($a) {
   case 'backups': // admin: earlier versions of a key (newest first) — restore by saving one back with a=put
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $bk = (string) ($_GET['k'] ?? ''); $bid = (int) ($_GET['id'] ?? 0);
+    if ($bk === 'diag_inv') { $D1 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; out(['ok' => true, 'refs' => array_intersect_key($D1, array_flip(array_filter(array_keys($D1), function ($x) { return strpos($x, 'inv') === 0; }))), 'mig1' => (bool) kv_get($db, '__mig_rstinv1'), 'mig2' => (bool) kv_get($db, '__mig_rstinv2')]); }
     if ($bid) { $s = $db->prepare('SELECT id, k, v, t FROM nofa_backup WHERE id = ?'); $s->execute([$bid]); out(['ok' => true, 'row' => $s->fetch(PDO::FETCH_ASSOC) ?: null]); }
     $s = $db->prepare('SELECT id, k, t, LENGTH(v) AS n FROM nofa_backup WHERE (? = \'\' OR k = ?) ORDER BY id DESC LIMIT 200'); $s->execute([$bk, $bk]); out(['ok' => true, 'rows' => $s->fetchAll(PDO::FETCH_ASSOC)]);
   case 'inbox': // admin: read customer submissions
