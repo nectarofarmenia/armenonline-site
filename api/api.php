@@ -37,6 +37,11 @@ if (!kv_get($db, '__mig_bot1')) { $mr = kv_get($db, '__stats|2026-11'); $M = $mr
     if ($nb > 0) { $M['v'] = max(0, ($M['v'] ?? 0) - $nb); if (isset($M['cc']['GB'])) { $M['cc']['GB'] = max(0, $M['cc']['GB'] - $nb); if (!$M['cc']['GB']) { unset($M['cc']['GB']); } } if (isset($M['dv']['d'])) { $M['dv']['d'] = max(0, $M['dv']['d'] - $nb); } if (isset($M['lg']['en'])) { $M['lg']['en'] = max(0, $M['lg']['en'] - $nb); } if (isset($M['p']['index.html'])) { $M['p']['index.html'] = max(0, $M['p']['index.html'] - $nb); }
       $M['bots'] = ($M['bots'] ?? 0) + $nb; $M['bo'] = array_merge((array) ($M['bo'] ?? []), ['Manchester data-centre (removed) · Manchester' => $nb]); kv_put($db, '__stats|2026-11', json_encode($M, JSON_UNESCAPED_UNICODE)); } }
   kv_put($db, '__mig_bot1', '1'); }
+// 2026-12-14: restored invoices #0016/#0006 (160 + 100 khinkali, pieces) were taken out as packs by the old unit mapping and zeroed khinkali stock (1060 loose before) — record them as pieces and set khinkali loose to 1060 - 260 = 800, once.
+if (!kv_get($db, '__mig_rstinv1')) { $D0 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $fx = ['inv:rst16v1797263826842' => 160, 'inv:rst06h1797263826842' => 100]; $hit = 0;
+  foreach ($fx as $rf => $q) { if (isset($D0[$rf]) && is_array($D0[$rf])) { $D0[$rf]['a'] = [[4, 0, $q]]; $hit++; } }
+  if ($hit === 2) { kv_put($db, '__stock_done', json_encode($D0, JSON_UNESCAPED_UNICODE)); $L0 = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (is_array($L0) && count($L0) === 11 && (float) $L0[4] == 0) { $L0[4] = 800; kv_put($db, 'noa-stock-pcs', json_encode(array_values($L0))); } }
+  kv_put($db, '__mig_rstinv1', '1'); }
 if (!kv_get($db, '__mig_pel3')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
   if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); $cv['prPel2'] = 1; $cv['prPel3'] = 1; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   kv_put($db, '__mig_pel3', '1'); }
@@ -212,7 +217,7 @@ function stock_from_invoices($db) {
     $stt = (string) ($v['st'] ?? ''); if ($stt === 'draft') { continue; } $ref = 'inv:' . $id;
     if ($stt === 'void') { if (isset($D[$ref]) && !isset($D['invback:' . $id]) && is_array($D[$ref]['a'] ?? null)) { $back = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$ref]['a']); if (stock_out($db, 'invback:' . $id, $back)) { $n++; stock_log($db, 'invback:' . $id, $back); } $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } continue; }
     $live[$ref] = 1; if (isset($D[$ref])) { continue; }
-    $it = []; foreach ((array) ($v['lines'] ?? []) as $l) { $pid = (string) ($l['pid'] ?? ''); if (!isset($SL[$pid])) { continue; } $q = (float) ($l['q'] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l['u'] ?? 0)) === 1 ? [$SL[$pid], $q, 0] : [$SL[$pid], 0, $q]; }
+    $it = []; foreach ((array) ($v['lines'] ?? []) as $l) { $pid = (string) ($l['pid'] ?? ''); if (!isset($SL[$pid])) { continue; } $q = (float) ($l['q'] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l['u'] ?? 0)) === 0 ? [$SL[$pid], $q, 0] : [$SL[$pid], 0, $q]; /* invoice unit: 0 = pack (տուփ), 1 = piece (հատ), 2 = — (pieces) */ }
     if ($it && stock_out($db, $ref, $it)) { $n++; stock_log($db, $ref, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
   foreach ($D as $ref => $o) { if (strpos($ref, 'inv:') !== 0 || isset($live[$ref])) { continue; } $id = substr($ref, 4); if (isset($D['invback:' . $id]) || !is_array($o['a'] ?? null)) { continue; }
     $still = false; foreach ((array) ($V['list'] ?? []) as $v) { if (is_array($v) && preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')) === $id) { $still = true; break; } } if ($still) { continue; }
