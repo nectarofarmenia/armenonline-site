@@ -311,7 +311,7 @@ html.solo .vgrid{display:flex;flex-direction:column-reverse;gap:12px}html.solo .
         else if (Array.isArray(inc)) { var sNo = {}; inc.forEach(function (x) { if (x && x.no) { sNo[x.no] = 1; } }); var mm = mergeList(cur || [], [], true).filter(function (x) { return !(x && x.imported && !sNo[x.no]); }); /* a phone order deleted on the cost page goes away here too */ nv = JSON.stringify(mergeList(inc, mm, true)); }
         else { nv = lv != null && sent[k] !== h(lv) ? lv : sv; }
         if (nv !== lv) { LS(k, nv); ch = true; } });
-      var inv = JSON.stringify({ list: j.inv || [] }); if (LG("noa-inv2") !== inv) { LS("noa-inv2", inv); ch = true; }
+      if (!meta().__init) { var inv = JSON.stringify({ list: j.inv || [] }); if (LG("noa-inv2") !== inv) { LS("noa-inv2", inv); ch = true; } } /* an admin browser never takes a customer's invoice list in place of the full one */
       if (j.pay && typeof j.pay === "object") { LS("noa-paycfg-priv", JSON.stringify(j.pay)); var PC = J("noa-paycfg", {}), PN = JSON.stringify(Object.assign({}, PC, j.pay)); if (LG("noa-paycfg") !== PN) { LS("noa-paycfg", PN); ch = true; } }
       if (j.cprof && typeof j.cprof === "object") { var C = J("noa-cost-v2", {}); var CP0 = JSON.stringify(C.cprof || {}); C.cprof = Object.assign({}, C.cprof || {}, j.cprof); if (JSON.stringify(C.cprof) !== CP0) { LS("noa-cost-v2", JSON.stringify(C)); ch = true; } }
       return ch; }).catch(function () { return false; });
@@ -609,7 +609,7 @@ document.addEventListener("click",function(e){var t=e.target;var b;
   else if(a==="dup"&&v){ED=JSON.parse(JSON.stringify(v));ED.id="";ED.no=nextNo(ED.ck).no;ED.d=today();ED.st="draft";ED.paid=null;ED.log=[];ED.ord=[];ED.sentAt=null;V.tab="edit";render();window.scrollTo(0,0);}
   else if(a==="void"&&v){if(!confirm("Չեղարկե՞լ "+v.no+" հաշիվը։ Այն կմնա ցուցակում՝ որպես չեղարկված։")){return;}v.st="void";logAdd(v,"Չեղարկվեց");saveDB();render();}
   else if(a==="unvoid"&&v){v.st="sent";logAdd(v,"Վերականգնվեց");saveDB();render();}
-  else if(a==="del"&&v){if(!confirm("Ջնջե՞լ "+v.no+" հաշիվը ընդմիշտ։")){return;}DB.list=DB.list.filter(function(x){return x.id!==v.id;});saveDB();if(SOLO){closeSolo();return;}V.tab="all";render();}
+  else if(a==="del"&&v){if(!confirm("Ջնջե՞լ "+v.no+" հաշիվը ընդմիշտ։")){return;}DB.list=DB.list.filter(function(x){return x.id!==v.id;});DB.del=(DB.del||[]).concat([v.id]);saveDB();if(SOLO){closeSolo();return;}V.tab="all";render();}
 });
 document.addEventListener("input",function(e){var el=e.target;var k=el.getAttribute&&el.getAttribute("data-k");if(!k){return;}var a=k.split(".");
   if(k==="q"||k==="cq"){V[k]=el.value;clearTimeout(window.__q);window.__q=setTimeout(function(){var pos=el.selectionStart;render();var x=document.getElementById(k);if(x){x.focus();try{x.setSelectionRange(pos,pos);}catch(z){}}},200);return;}

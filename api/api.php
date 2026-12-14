@@ -297,6 +297,27 @@ function cinvite_do($db, $b, $https) {
     return ['ok' => true, 'key' => $key, 'acct' => $rec, 'imported' => $imp, 'has' => $has, 'link' => $link, 'sent' => $sent, 'merr' => $sent ? '' : (string) $merr];
 }
 // accounts sent by an admin browser replace the server copy; keep accounts the server created meanwhile (invites, store imports) and never bring back moved ones
+// Invoices never disappear by a stale or empty save: an invoice leaves the list only when the admin page deletes it on purpose (its id goes into "del"); numbering (seq) never goes back.
+function inv_keep($db, $v) {
+  $N = json_decode($v, true); if (!is_array($N)) { return $v; } $O = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: [];
+  $NL = array_values(array_filter((array) ($N['list'] ?? []), 'is_array')); $OL = array_values(array_filter((array) ($O['list'] ?? []), 'is_array'));
+  $del = array_values(array_unique(array_map('strval', array_merge((array) ($O['del'] ?? []), (array) ($N['del'] ?? []))))); if (count($del) > 1000) { $del = array_slice($del, -1000); } $D = array_flip($del);
+  $have = []; foreach ($NL as $x) { if (isset($x['id'])) { $have[(string) $x['id']] = 1; } } $back = 0;
+  foreach ($OL as $x) { $id = (string) ($x['id'] ?? ''); if ($id === '' || isset($have[$id]) || isset($D[$id])) { continue; } $NL[] = $x; $have[$id] = 1; $back++; }
+  $NL = array_values(array_filter($NL, function ($x) use ($D) { return !isset($D[(string) ($x['id'] ?? '')]); }));
+  $seq = (array) ($O['seq'] ?? []); foreach ((array) ($N['seq'] ?? []) as $sk => $sv) { $seq[$sk] = max((int) ($seq[$sk] ?? 0), (int) $sv); }
+  $M = $N; $M['list'] = $NL; if ($seq) { $M['seq'] = $seq; } if ($del) { $M['del'] = $del; }
+  if ($back) { try { push_admin_safe($db, '🛡 Հաշիվների ցուցակը պաշտպանվեց', $back . ' հաշիվ չջնջվեց (հին կամ դատարկ պահպանում)'); } catch (Throwable $e) {} }
+  $out = json_encode($M, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); return $out === false ? $v : $out;
+}
+function push_admin_safe($db, $t, $b) { if (function_exists('push_admin')) { push_admin($db, $t, $b); } }
+// Every change of the important admin data keeps the previous version (last 300 per key, nofa_backup), so nothing is lost when another device saves.
+function kv_hist($db, $k, $newV) {
+  if (!preg_match('/^noa-(inv2|cost-v2|accounts|stock|stock-pcs|stock-full|orders|prod|drivers|paycfg|ws-orders\|.*)$/', $k)) { return; }
+  $old = kv_get($db, $k); if (!$old || $old['v'] === $newV) { return; }
+  try { $db->prepare('INSERT INTO nofa_backup (k, v, t) VALUES (?, ?, ?)')->execute([$k, $old['v'], now_ms()]);
+    $s = $db->prepare('SELECT id FROM nofa_backup WHERE k = ? ORDER BY id DESC LIMIT 1 OFFSET 300'); $s->execute([$k]); $cut = $s->fetchColumn(); if ($cut) { $db->prepare('DELETE FROM nofa_backup WHERE k = ? AND id <= ?')->execute([$k, $cut]); } } catch (Throwable $e) {}
+}
 function acc_merge($db, $v) {
   $IN = json_decode($v, true); if (!is_array($IN)) { return $v; } $CUR = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
   $GONE = json_decode((kv_get($db, '__acc_gone') ?: ['v' => '[]'])['v'], true) ?: []; $ch = false;
@@ -1062,8 +1083,8 @@ switch ($a) {
       $k = (string) ($it['k'] ?? ''); if (!preg_match($SHARED, $k)) { continue; }
       $v = $it['v'] ?? null;
       if (!empty($it['backup'])) { $old = kv_get($db, $k); if ($old && $old['v'] !== $v) { $s = $db->prepare('INSERT INTO nofa_backup (k, v, t) VALUES (?, ?, ?)'); $s->execute([$k, $old['v'], now_ms()]); } }
-      if ($v === null) { $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute([$k]); $done[$k] = now_ms(); }
-      else { $v0 = (string) $v; if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } elseif (strpos($k, 'noa-ws-orders|') === 0) { $v = ws_put_keep($db, $k, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
+      if ($v === null) { if ($k === 'noa-inv2') { continue; } kv_hist($db, $k, ''); $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute([$k]); $done[$k] = now_ms(); }
+      else { $v0 = (string) $v; if ($k === 'noa-inv2') { $v = inv_keep($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } kv_hist($db, $k, (string) $v); if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } elseif (strpos($k, 'noa-ws-orders|') === 0) { $v = ws_put_keep($db, $k, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
     }
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { try { stock_from_invoices($db); } catch (Throwable $e) {} }
@@ -1074,6 +1095,11 @@ switch ($a) {
     foreach (array_keys($done) as $dk) { if ($dk === 'noa-orders' || strpos($dk, 'noa-ws-orders|') === 0) { try { stock_from_site($db); } catch (Throwable $e) {} break; } }
     if (array_intersect(array_keys($done), ['noa-stock', 'noa-stock-pcs', 'noa-cost-v2'])) { try { apri_stock_sync($db); } catch (Throwable $e) {} }
     out(['ok' => true, 't' => $done, 'v' => $merged]);
+  case 'backups': // admin: earlier versions of a key (newest first) — restore by saving one back with a=put
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $bk = (string) ($_GET['k'] ?? ''); $bid = (int) ($_GET['id'] ?? 0);
+    if ($bid) { $s = $db->prepare('SELECT id, k, v, t FROM nofa_backup WHERE id = ?'); $s->execute([$bid]); out(['ok' => true, 'row' => $s->fetch(PDO::FETCH_ASSOC) ?: null]); }
+    $s = $db->prepare('SELECT id, k, t, LENGTH(v) AS n FROM nofa_backup WHERE (? = \'\' OR k = ?) ORDER BY id DESC LIMIT 200'); $s->execute([$bk, $bk]); out(['ok' => true, 'rows' => $s->fetchAll(PDO::FETCH_ASSOC)]);
   case 'inbox': // admin: read customer submissions
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $rows = $db->query('SELECT id, kind, em, data, t FROM nofa_inbox ORDER BY id ASC LIMIT 300')->fetchAll(PDO::FETCH_ASSOC);
