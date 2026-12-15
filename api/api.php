@@ -45,6 +45,10 @@ if (!kv_get($db, '__mig_rstinv1')) { $D0 = json_decode((kv_get($db, '__stock_don
 if (!kv_get($db, '__mig_rstinv2')) { $D0 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $hit = 0; $GLOBALS['__rstdiag'] = array_values(array_filter(array_keys($D0), function ($x) { return strpos($x, 'inv:') === 0; }));
   foreach ($D0 as $rf => $o) { if (strpos($rf, 'inv:rst16v') === 0 || strpos($rf, 'inv:rst06h') === 0) { $D0[$rf]['a'] = [[4, 0, strpos($rf, 'inv:rst16v') === 0 ? 160 : 100]]; $hit++; } }
   if ($hit === 2) { kv_put($db, '__stock_done', json_encode($D0, JSON_UNESCAPED_UNICODE)); $L0 = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (is_array($L0) && count($L0) === 11 && (float) $L0[4] == 0) { $L0[4] = 800; kv_put($db, 'noa-stock-pcs', json_encode(array_values($L0))); } kv_put($db, '__mig_rstinv2', '1'); } }
+// Pelmeni price (Armen 2026-12-15): wholesale $24, retail $32. Live had wholesale $22 again (the Nov 10 block above re-ran on an old sheet).
+if (!kv_get($db, '__mig_pel24')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
+  if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
+  kv_put($db, '__mig_pel24', '1'); }
 if (!kv_get($db, '__mig_pel3')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
   if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); $cv['prPel2'] = 1; $cv['prPel3'] = 1; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   kv_put($db, '__mig_pel3', '1'); }
@@ -130,12 +134,40 @@ function stock_pend_flush($db, $products = null) {
     if ($c >= 200 && $c < 300 && is_array($res) && !empty($res['ok'])) { unset($P[$ref]); $n++; } elseif ($c === 404) { break; } }
   kv_put($db, '__stock_pend', json_encode($P ?: new stdClass(), JSON_UNESCAPED_UNICODE)); return $n;
 }
+// ===== PACK vs PIECE (Armen 2026-12-15: «երբեք այս թվերը չխառնվեն») =====
+// Every source turns its order line into [slot, packs, pieces] ONLY through stock_item(), with the unit spelled out as 'pack' or 'pcs'.
+// A unit that is missing or unknown is never guessed: the order waits in __stock_hold and the admin is asked.
+function stock_item($slot, $qty, $unit) { $slot = (int) $slot; $q = (float) $qty; if ($slot < 0 || $slot > 10 || $q <= 0) { return false; }
+  if ($unit === 'pack') { return [$slot, $q, 0]; } if ($unit === 'pcs') { return [$slot, 0, $q]; } return null; }
+// Invoices.html unit select: 0 = տուփ (pack), 1 = հատ (piece); 2 = «—» and a missing unit are NOT a unit → ask
+function su_invoice($u) { if ($u === null || $u === '') { return ''; } $u = (int) $u; return $u === 0 ? 'pack' : ($u === 1 ? 'pcs' : ''); }
+// Cost.html phone order line [product, unit, qty]: 0 = pack (the product's unit), 1 = piece
+function su_call($u) { if ($u === null || $u === '' || !is_numeric($u)) { return ''; } $u = (int) $u; return $u === 1 ? 'pcs' : ($u === 0 ? 'pack' : ''); }
+function stock_hold_get($db) { return json_decode((kv_get($db, '__stock_hold') ?: ['v' => '{}'])['v'], true) ?: []; }
+function stock_hold_put($db, $H) { kv_put($db, '__stock_hold', json_encode($H ?: new stdClass(), JSON_UNESCAPED_UNICODE)); }
+// park an order whose numbers don't fit (once per ref; tells the admin)
+function stock_hold($db, $ref, $items, $why, $unit = false) { $H = stock_hold_get($db); $new = !isset($H[$ref]);
+  $H[$ref] = ['t' => $new ? time() : (int) ($H[$ref]['t'] ?? time()), 'it' => array_values((array) $items), 'why' => $why, 'unit' => $unit ? 1 : 0]; stock_hold_put($db, $H);
+  if ($new) { try { push_admin_safe($db, '⚠️ Պահեստ · ստուգիր՝ տուփ թե հատ', 'Պատվեր ' . $ref . '. ' . mb_substr(implode(' ', array_map(function ($w) { return (string) ($w['t'] ?? ''); }, (array) $why)), 0, 220) . ' Պահեստից ոչինչ չհանվեց։'); } catch (Throwable $e) {} }
+  return false; }
+function stock_hold_clear($db, $ref) { $H = stock_hold_get($db); if (isset($H[$ref])) { unset($H[$ref]); stock_hold_put($db, $H); } }
 // items: [[slot 0..10, packs, pieces]] (negative = put back). Same ref is applied once.
-function stock_out($db, $ref, $items) {
+// Guard: an order that would take more loose pieces than the warehouse has (packs turned into pieces, or pieces) is held, not applied.
+function stock_out($db, $ref, $items, $force = false) {
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; if (isset($D[$ref])) { return false; } if (strpos($ref, 'del:') === 0) { $o = $D['call:' . substr($ref, 4)] ?? null; if (!is_array($o) || !isset($o['a'])) { return false; } $items = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, (array) $o['a']); }
   $S = json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true); if (!is_array($S) || count($S) !== 11) { $S = array_fill(0, 11, 0); }
   $L = json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true); if (!is_array($L) || count($L) !== 11) { $L = array_fill(0, 11, 0); }
   $PP = [12, 1, 1, 1, 10, 35, 10, 10, 6, 6, 6]; $it0 = apri_stock_items($db); if ($it0) { foreach ($it0 as $x) { $PP[$x['i']] = max(1, (float) $x['perPack']); } }
+  $NM = ['Գաթա', 'Խաշ', 'Խաշի արգանակ', 'Խաշի հավաքածու', 'Խինկալի', 'Պելմենի', 'Բլինչիկ', 'Միջուկով քուֆթա', 'Կիևյան կոտլետ', 'Հավի կոտլետ', 'Տավարի կոտլետ'];
+  $H0 = stock_hold_get($db); if (!$force && !empty($H0[$ref]['ok'])) { $force = true; }
+  if (!$force) { $need = []; $txt = [];
+    foreach ((array) $items as $x) { $i = (int) ($x[0] ?? -1); if ($i < 0 || $i > 10 || $PP[$i] <= 1) { continue; } $pk = (float) ($x[1] ?? 0); $pc = (float) ($x[2] ?? 0); if ($pk < 0 || $pc < 0) { continue; }
+      $short = max(0, $pk - (float) $S[$i]); $need[$i] = ($need[$i] ?? 0) + $pc + $short * $PP[$i];
+      if ($short > 0) { $txt[$i] = ($txt[$i] ?? '') . $pk . ' տուփ (տուփում ' . $PP[$i] . ' հատ), պատրաստի տուփ՝ ' . (float) $S[$i] . ', պակասը՝ ' . ($short * $PP[$i]) . ' հատ. '; }
+      if ($pc > 0) { $txt[$i] = ($txt[$i] ?? '') . $pc . ' հատ. '; } }
+    $why = []; foreach ($need as $i => $nd) { $hv = (float) ($L[$i] ?? 0); if ($nd > $hv + 0.5) { $why[] = ['i' => $i, 'need' => $nd, 'have' => $hv, 't' => $NM[$i] . '՝ պատվերը ' . trim($txt[$i] ?? '') . ' Պետք է ' . $nd . ' հատ, պահեստում չփաթեթավորված ' . $hv . ' հատ է։']; } }
+    if ($why) { return stock_hold($db, $ref, $items, $why); } }
+  if (isset($H0[$ref])) { stock_hold_clear($db, $ref); }
   $loose = []; $A = [];
   foreach ((array) $items as $x) { $i = (int) ($x[0] ?? -1); if ($i < 0 || $i > 10) { continue; } $pk = (float) ($x[1] ?? 0); $pc = (float) ($x[2] ?? 0); $pkU = $pk;
     if ($pk > 0) { $have = (float) $S[$i]; $use = min($have, $pk); $pkU = $use; $S[$i] = $have - $use; $rest = $pk - $use; if ($rest > 0 && $PP[$i] > 1) { $pc += $rest * $PP[$i]; } }
@@ -191,8 +223,9 @@ function stock_from_calls($db) {
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
   $SL = ['gata' => 0, 'khash' => 1, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10]; $n = 0;
   foreach ((array) ($C['calls'] ?? []) as $c) { if (!is_array($c)) { continue; } $id = (string) ($c['id'] ?? ''); if ($id === '' || (float) $id < 1795248000000 || !empty($c['past']) || !empty($c['book'])) { continue; }
-    if (isset($D['call:' . $id])) { continue; } $it = [];
-    foreach ((array) ($c['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; $pid = is_array($p) ? (string) ($p['id'] ?? '') : ''; if (!isset($SL[$pid])) { continue; } $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l[1] ?? 0)) === 1 ? [$SL[$pid], 0, $q] : [$SL[$pid], $q, 0]; }
+    if (isset($D['call:' . $id])) { continue; } $it = []; $bad = 0; $unk = [];
+    foreach ((array) ($c['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; $pid = is_array($p) ? (string) ($p['id'] ?? '') : ''; if (!isset($SL[$pid])) { continue; } $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; } $x = stock_item($SL[$pid], $q, su_call($l[1] ?? null)); if ($x === null) { $bad = 1; $unk[] = ['i' => $SL[$pid], 'need' => $q, 'have' => 0, 't' => (string) ($p['name'] ?? $pid) . '՝ ' . $q . ', միավորը նշված չէ (տուփ թե հատ)։']; } elseif ($x) { $it[] = $x; } }
+    if ($bad) { stock_hold($db, 'call:' . $id, $it, $unk, true); continue; }
     if ($it && stock_out($db, 'call:' . $id, $it)) { $n++; stock_log($db, 'call:' . $id, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
   // every wholesale store with a real email gets its phone orders in its order history at once (not only when it opens its page)
   ws_hist_all($db);
@@ -207,10 +240,10 @@ function stock_from_site($db) {
     $no0 = (string) ($o['no'] ?? ''); $unp = ($o['pay'] ?? '') === 'card' && empty($o['paid']) && empty($PW[$no0]); $rb = 'rob:' . substr($r, 3);
     if (isset($D[$r])) { if ($unp && is_array($D[$r]['a'] ?? null) && !isset($D[$rb]) && (int) ($D[$r]['t'] ?? 0) < time() - 86400) { $back[$rb] = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$r]['a']); } if ($unp || !isset($D[$rb])) { continue; } $r = 'ro2:' . substr($r, 3); /* paid after its goods had gone back */ if (isset($D[$r])) { continue; } }
     elseif ($unp) { continue; }
-    $it = []; foreach ((array) $o['items'] as $x) { $i = (int) ($x[0] ?? -1); $q = (float) ($x[1] ?? 0); if ($i >= 0 && $i <= 10 && $q > 0) { $it[] = [$i, $q, 0]; } } $todo[$r] = $it; }
+    $it = []; foreach ((array) $o['items'] as $x) { $y = stock_item($x[0] ?? -1, $x[1] ?? 0, 'pack'); /* retail web orders are always whole packs */ if ($y) { $it[] = $y; } } $todo[$r] = $it; }
   $s = $db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'"); foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { if ($row['k'] === 'noa-ws-orders|demo') { continue; }
-    foreach ((array) json_decode($row['v'], true) as $o) { if (is_array($o) && in_array((string) ($o['ap'] ?? ''), ['cancelled', 'rejected'], true) && empty($o['imported'])) { /* a cancelled or rejected store order gives its reserved goods back (once) */ $r0 = $ref('wo:', $o); $rb = 'wob:' . substr($r0, 3); if (isset($D[$r0]['a']) && is_array($D[$r0]['a']) && !isset($D[$rb])) { $back[$rb] = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$r0]['a']); } continue; } if (!is_array($o) || ($o['ap'] ?? '') !== 'approved' || !empty($o['imported'])) { continue; } $r = $ref('wo:', $o); if (isset($D[$r])) { continue; } $pc = ($o['pack'] ?? '') === 'pcs';
-      $it = []; foreach ((array) ($o['items'] ?? []) as $x) { $i = (int) ($x[0] ?? -1); $q = (float) ($x[1] ?? 0); if ($i >= 0 && $i <= 10 && $q > 0) { $it[] = $pc ? [$i, 0, $q] : [$i, $q, 0]; } } $todo[$r] = $it; } }
+    foreach ((array) json_decode($row['v'], true) as $o) { if (is_array($o) && in_array((string) ($o['ap'] ?? ''), ['cancelled', 'rejected'], true) && empty($o['imported'])) { /* a cancelled or rejected store order gives its reserved goods back (once) */ $r0 = $ref('wo:', $o); $rb = 'wob:' . substr($r0, 3); if (isset($D[$r0]['a']) && is_array($D[$r0]['a']) && !isset($D[$rb])) { $back[$rb] = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$r0]['a']); } continue; } if (!is_array($o) || ($o['ap'] ?? '') !== 'approved' || !empty($o['imported'])) { continue; } $r = $ref('wo:', $o); if (isset($D[$r])) { continue; } $un0 = ($o['pack'] ?? '') === 'pcs' ? 'pcs' : 'pack'; /* store quick order: «pcs» = loose pieces, otherwise packs */
+      $it = []; foreach ((array) ($o['items'] ?? []) as $x) { $y = stock_item($x[0] ?? -1, $x[1] ?? 0, $un0); if ($y) { $it[] = $y; } } $todo[$r] = $it; } }
   if ($seed) { foreach ($todo as $r => $it) { $D[$r] = ['t' => time(), 'seed' => 1]; } kv_put($db, '__stock_done', json_encode($D)); kv_put($db, '__stk_site_seed', (string) time()); return 0; }
   $n = 0; foreach ($todo as $r => $it) { if ($it && stock_out($db, $r, $it)) { $n++; stock_log($db, $r, $it); } } foreach ($back as $r => $it) { if ($it && stock_out($db, $r, $it)) { $n++; stock_log($db, $r, $it); } } return $n;
 }
@@ -224,7 +257,8 @@ function stock_from_invoices($db) {
     $stt = (string) ($v['st'] ?? ''); if ($stt === 'draft') { continue; } $ref = 'inv:' . $id;
     if ($stt === 'void') { if (isset($D[$ref]) && !isset($D['invback:' . $id]) && is_array($D[$ref]['a'] ?? null)) { $back = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$ref]['a']); if (stock_out($db, 'invback:' . $id, $back)) { $n++; stock_log($db, 'invback:' . $id, $back); } $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } continue; }
     $live[$ref] = 1; if (isset($D[$ref])) { continue; }
-    $it = []; foreach ((array) ($v['lines'] ?? []) as $l) { $pid = (string) ($l['pid'] ?? ''); if (!isset($SL[$pid])) { continue; } $q = (float) ($l['q'] ?? 0); if ($q <= 0) { continue; } $it[] = ((int) ($l['u'] ?? 0)) === 0 ? [$SL[$pid], $q, 0] : [$SL[$pid], 0, $q]; /* invoice unit: 0 = pack (տուփ), 1 = piece (հատ), 2 = — (pieces) */ }
+    $it = []; $bad = 0; $unk = []; foreach ((array) ($v['lines'] ?? []) as $l) { $pid = (string) ($l['pid'] ?? ''); if (!isset($SL[$pid])) { continue; } $q = (float) ($l['q'] ?? 0); if ($q <= 0) { continue; } $x = stock_item($SL[$pid], $q, su_invoice($l['u'] ?? null)); if ($x === null) { $bad = 1; $it[] = [$SL[$pid], 0, 0]; $unk[] = ['i' => $SL[$pid], 'need' => $q, 'have' => 0, 't' => 'Հաշիվ ' . (string) ($v['no'] ?? $id) . '. ' . (string) ($l['desc'] ?? $pid) . '՝ ' . $q . ', միավորը նշված չէ (տուփ թե հատ)։']; } elseif ($x) { $it[] = $x; } }
+    if (!empty($bad)) { stock_hold($db, $ref, $it, $unk, true); $bad = 0; $unk = []; continue; }
     if ($it && stock_out($db, $ref, $it)) { $n++; stock_log($db, $ref, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
   foreach ($D as $ref => $o) { if (strpos($ref, 'inv:') !== 0 || isset($live[$ref])) { continue; } $id = substr($ref, 4); if (isset($D['invback:' . $id]) || !is_array($o['a'] ?? null)) { continue; }
     $still = false; foreach ((array) ($V['list'] ?? []) as $v) { if (is_array($v) && preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')) === $id) { $still = true; break; } } if ($still) { continue; }
@@ -243,7 +277,18 @@ function stock_audit($db) {
   $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; $DN = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $ivMiss = [];
   foreach ((array) ($IV['list'] ?? []) as $v) { if (!is_array($v) || !empty($v['auto']) || !empty($v['ord']) || in_array((string) ($v['st'] ?? ''), ['draft', 'void'], true) || strcmp((string) ($v['created'] ?? ''), '2026-12-05') < 0) { continue; } $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($v['id'] ?? '')); if (!isset($DN['inv:' . $id])) { $ivMiss[] = (string) ($v['no'] ?? $id); } }
   if ($ivMiss) { $mis[] = ['hand_invoices_not_taken_from_stock' => $ivMiss]; }
-  return ['names' => pn_names(), 'packs' => $S, 'loose' => $L, 'apri_un' => $UN, 'pending_to_apri' => $PT, 'pending_orders' => count($P), 'pending_older_1h' => $old, 'sql_stock_out_missing' => $old > 0, 'mismatch' => $mis, 'last_apri_sync_min_ago' => $lw ? round((time() - $lw) / 60) : null, 'sync_gap_before_feed_min' => $GLOBALS['__apri_before'] ?? null, 'recent_moves' => array_slice((array) json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true), -15), 'ok' => !$mis && !$old && $lw > time() - 3 * 3600];
+  return ['names' => pn_names(), 'packs' => $S, 'loose' => $L, 'apri_un' => $UN, 'pending_to_apri' => $PT, 'pending_orders' => count($P), 'held_orders' => stock_hold_get($db), 'khinkali_800_fix' => json_decode((kv_get($db, '__mig_khk800') ?: ['v' => 'null'])['v'], true), 'pending_older_1h' => $old, 'sql_stock_out_missing' => $old > 0, 'mismatch' => $mis, 'last_apri_sync_min_ago' => $lw ? round((time() - $lw) / 60) : null, 'sync_gap_before_feed_min' => $GLOBALS['__apri_before'] ?? null, 'recent_moves' => array_slice((array) json_decode((kv_get($db, '__stock_log') ?: ['v' => '[]'])['v'], true), -15), 'ok' => !$mis && !$old && !stock_hold_get($db) && $lw > time() - 3 * 3600];
+}
+// One-time repair (Armen 2026-12-15: «պահեստում թիվը 800 հատ է»): the 12-14 unit bug took ~2600 khinkali pieces off Chef Apri's count
+// (its 'un' is floored at 0, so the deficit was hidden). Set Chef Apri's khinkali so the site shows exactly 800 loose pieces,
+// with the same correction Chef Apri's «✎» uses (stockBase.necta8.adj via nofa_stock_out). Report in kv __mig_khk800.
+function khk_set800($db, $tok) {
+  $get = function () use ($tok) { $c = 0; $j = json_decode((string) apri_rpc('nofa_stock', ['p_token' => $tok], $c), true); foreach ((array) ($j['products'] ?? []) as $pr) { if (apri_idx($pr['name'] ?? '') === 4 && !empty($pr['id'])) { return [(string) $pr['id'], (float) ($pr['un'] ?? 0)]; } } return null; };
+  $send = function ($ref, $id, $pcs) use ($tok) { $c = 0; $r = json_decode((string) apri_rpc('nofa_stock_out', ['p_token' => $tok, 'p_ref' => $ref, 'p_items' => [['id' => $id, 'pcs' => $pcs]]], $c), true); return $c >= 200 && $c < 300 && is_array($r) && !empty($r['ok']); };
+  $g = $get(); if (!$g) { return ['err' => 'no_khinkali']; } [$id, $un0] = $g; $want = 800 + (float) (stock_pend_tot($db)[4] ?? 0); $rep = ['before_un' => $un0, 'want_un' => $want];
+  $un = $un0; if ($un0 <= 0) { if (!$send('fix:khk800-a', $id, -10000)) { return $rep + ['err' => 'send_a']; } $g = $get(); $un = $g ? $g[1] : 0; $rep['raw_un'] = $un - 10000; if ($un <= 0) { return $rep + ['err' => 'still_0']; } }
+  if (abs($un - $want) >= 0.5 && !$send('fix:khk800-b', $id, $un - $want)) { return $rep + ['err' => 'send_b']; }
+  $g = $get(); $rep['after_un'] = $g ? $g[1] : null; $rep['ok'] = $g && abs($g[1] - $want) < 0.5; return $rep;
 }
 function apri_watch($db, $force = false) {
   $last = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (!$force && time() - $last < 40) { return ['skip' => 1, 'wait' => 40 - (time() - $last)]; } kv_put($db, '__apriw_t', (string) time());
@@ -253,6 +298,7 @@ function apri_watch($db, $force = false) {
   try { stock_from_site($db); } catch (Throwable $e) {}
   try { stock_from_invoices($db); } catch (Throwable $e) {}
   try { stock_pend_flush($db); } catch (Throwable $e) {}
+  if (!kv_get($db, '__mig_khk800')) { try { $kr = khk_set800($db, $t['v']); kv_put($db, '__mig_khk800', json_encode($kr + ['at' => gmdate('c')], JSON_UNESCAPED_UNICODE)); if (!empty($kr['ok'])) { push_admin_safe($db, '✅ Խինկալի · պահեստը ուղղվեց', 'Չփաթեթավորված խինկալի՝ 800 հատ (Chef Apri-ում և կայքում)։'); } } catch (Throwable $e) { kv_put($db, '__mig_khk800', json_encode(['err' => $e->getMessage()])); } }
   $code = 0; $r = apri_rpc('nofa_stock', ['p_token' => $t['v']], $code); $sk = json_decode((string) $r, true);
   if (is_array($sk) && isset($sk['products'])) { $mk = []; $pkd = []; $un = []; $nmm = [];
     foreach ((array) $sk['products'] as $pr) { $id = (string) ($pr['id'] ?? ''); if ($id === '') { continue; } $nm = (string) ($pr['name'] ?? $id); $m = (float) ($pr['made'] ?? 0); $pp = (float) ($pr['packedPcs'] ?? 0); $u = (float) ($pr['un'] ?? 0);
@@ -761,7 +807,7 @@ $__c = kv_get($db, 'noa-cost-v2');
 if ($__c) { $__v = json_decode($__c['v'], true); if (is_array($__v) && empty($__v['prNov10']) && !empty($__v['prod']) && is_array($__v['prod'])) {
   foreach ($__v['prod'] as &$__p) { if (!is_array($__p) || !isset($__p['id'])) { continue; } if (!isset($__p['pr']) || !is_array($__p['pr'])) { $__p['pr'] = [0, 0, 0, 0]; } while (count($__p['pr']) < 4) { $__p['pr'][] = 0; }
     if ($__p['id'] === 'gata') { $__p['pr'][3] = 1.5; }
-    if ($__p['id'] === 'pelmeni') { $__p['pr'][2] = 22; $__p['pr'][3] = 0; $__p['noBulk'] = true; } }
+    if ($__p['id'] === 'pelmeni') { $__p['pr'][3] = 0; $__p['noBulk'] = true; /* no price here any more: this block ran again when an old sheet came back and put pelmeni wholesale back to $22 */ } }
   unset($__p); $__v['prNov10'] = 1; kv_put($db, 'noa-cost-v2', json_encode($__v, JSON_UNESCAPED_UNICODE)); } }
 // One-time payment details update (Nov 10): Zelle by phone only; Bank of America routing numbers (public bank numbers). The account number is entered by the owner in Admin → Settings.
 $__c = kv_get($db, 'noa-paycfg'); $__v = $__c ? (json_decode($__c['v'], true) ?: []) : [];
@@ -1051,13 +1097,23 @@ switch ($a) {
     $no = preg_replace('/[^A-Za-z0-9-]/', '', (string) ($_GET['no'] ?? '')); $r = kv_get($db, '__pay|' . $no); if (!$r) { out(['ok' => false, 'err' => 'none']); }
     $v = json_decode($r['v'], true) ?: []; $pw = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: [];
     unset($v['sid'], $v['site']); out(['ok' => true, 'rec' => $v, 'paid' => isset($pw[$no]) || !empty($v['paid'])]);
+  case 'stock_holds': // admin: orders waiting because pack/piece numbers did not fit the warehouse
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    out(['ok' => true, 'holds' => stock_hold_get($db)]);
+  case 'stock_hold_do': // admin: «apply» = take it out as it is (numbers checked by a person), «drop» = never take it out
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = json_decode(file_get_contents('php://input'), true) ?: []; $ref = substr(preg_replace('/[^A-Za-z0-9:_\-]/', '', (string) ($b['ref'] ?? '')), 0, 60); $H = stock_hold_get($db);
+    if ($ref === '' || !isset($H[$ref])) { out(['ok' => false, 'err' => 'none']); }
+    if (($b['act'] ?? '') === 'drop') { $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $D[$ref] = ['t' => time(), 'a' => [], 'dropped' => 1]; kv_put($db, '__stock_done', json_encode($D)); stock_hold_clear($db, $ref); stock_log($db, $ref . ' (չհանվեց)', []); out(['ok' => true, 'did' => 'drop']); }
+    if (($b['act'] ?? '') === 'apply') { if (!empty($H[$ref]['unit'])) { out(['ok' => false, 'err' => 'unit']); } $did = stock_out($db, $ref, (array) $H[$ref]['it'], true); if ($did) { stock_log($db, $ref, (array) $H[$ref]['it']); } out(['ok' => true, 'did' => $did ? 'apply' : 'already']); }
+    out(['ok' => false, 'err' => 'act']);
   case 'stock_out': // admin: an order took goods out of the warehouse (idempotent per ref)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = json_decode(file_get_contents('php://input'), true) ?: []; $ref = substr(preg_replace('/[^A-Za-z0-9:_\-]/', '', (string) ($b['ref'] ?? '')), 0, 60);
     if ($ref === '' || !is_array($b['items'] ?? null)) { out(['ok' => false, 'err' => 'bad']); }
-    $did = stock_out($db, $ref, array_slice($b['items'], 0, 30));
+    $did = stock_out($db, $ref, array_slice($b['items'], 0, 30)); $hold = stock_hold_get($db)[$ref] ?? null;
     if ($did) { $D0 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; stock_log($db, $ref, (array) ($D0[$ref]['a'] ?? [])); } // phone orders saved/deleted on the cost page show in the agents' stock audit too
-    out(['ok' => true, 'did' => $did, 'stock' => json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true), 'pcs' => json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true), 't' => ['noa-stock' => (kv_get($db, 'noa-stock') ?: ['t' => 0])['t'], 'noa-stock-pcs' => (kv_get($db, 'noa-stock-pcs') ?: ['t' => 0])['t']]]);
+    out(['ok' => true, 'did' => $did, 'hold' => $hold, 'stock' => json_decode((kv_get($db, 'noa-stock') ?: ['v' => 'null'])['v'], true), 'pcs' => json_decode((kv_get($db, 'noa-stock-pcs') ?: ['v' => 'null'])['v'], true), 't' => ['noa-stock' => (kv_get($db, 'noa-stock') ?: ['t' => 0])['t'], 'noa-stock-pcs' => (kv_get($db, 'noa-stock-pcs') ?: ['t' => 0])['t']]]);
   case 'ads_cfg': // anyone: public ad/analytics IDs (these IDs are public by nature; no secrets)
     $c = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; out(['ok' => true, 'cfg' => ['pixel' => (string) ($c['pixel'] ?? ''), 'ga' => (string) ($c['ga'] ?? ''), 'ads' => (string) ($c['ads'] ?? ''), 'adsLabel' => (string) ($c['adsLabel'] ?? '')]]);
   case 'ads_set': // admin: save ad/analytics IDs (validated formats only)

@@ -2856,5 +2856,31 @@ load();new MutationObserver(function(){card()}).observe(document.documentElement
   setTimeout(function () { Promise.resolve(P.checkPermissions()).then(function (p) { if (p && p.receive === "granted") { return P.register(); } if (p && p.receive !== "denied") { return P.requestPermissions().then(function (q) { if (q && q.receive === "granted") { return P.register(); } }); } }).catch(function () {}); }, 2500);
 })();
 </script>
+<script id="nofa-stock-hold">
+/* Pack vs piece guard (Armen 2026-12-15): an order whose numbers don't fit the warehouse is NOT taken out silently.
+   It waits here; the admin checks it and decides. Data: api a=stock_holds / a=stock_hold_do. */
+(function () { if (window.__nofaHold) { return; } window.__nofaHold = 1;
+  var EN = (document.documentElement.lang || "").indexOf("en") === 0;
+  var T = EN ? { h: "⚠️ Check these orders: pack or piece?", p: "These orders were NOT taken out of the warehouse, because their numbers do not fit what is in stock. Check whether each line means packs or pieces.", ap: "Take out as it is", dr: "Do not take out", fix: "Fix the unit (pack or piece) in this invoice or order; it is then taken out by itself.", done: "Done", conf: "Take these goods out of the warehouse exactly as written?" }
+                : { h: "⚠️ Ստուգիր այս պատվերները՝ տուփ թե հատ", p: "Այս պատվերները պահեստից ՉԵՆ հանվել, որովհետև թվերը չեն համապատասխանում պահեստին։ Ստուգիր՝ ամեն տողը տուփ է, թե հատ։", ap: "Հանել այնպես, ինչպես գրված է", dr: "Չհանել պահեստից", fix: "Ուղղիր միավորը (տուփ կամ հատ) այդ հաշվում կամ պատվերում, հետո այն ինքը կհանվի։", done: "Արված է", conf: "Հանե՞լ այս ապրանքը պահեստից ճիշտ այնպես, ինչպես գրված է։" };
+  function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var css = document.createElement("style");
+  css.textContent = "#stock-hold{position:relative;z-index:5;margin:12px auto;max-width:1100px;border:2px solid #B03A2E;background:#FFF6F4;border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;color:#3A2420}#stock-hold h2{margin:0;font:600 20px Fraunces,'Noto Serif Armenian',Georgia,serif;color:#8E2A20}#stock-hold p{margin:0}#stock-hold ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}#stock-hold li{background:#fff;border:1px solid #F0CFC9;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}#stock-hold .r{font-weight:800}#stock-hold .a{display:flex;flex-wrap:wrap;gap:8px}#stock-hold button{min-height:44px;padding:0 16px;border-radius:999px;font:700 14px inherit;cursor:pointer;border:2px solid #1D5545}#stock-hold .ok{background:#1D5545;color:#fff}#stock-hold .no{background:#fff;color:#1D5545}#stock-hold button:focus-visible{outline:3px solid #EDB040;outline-offset:2px}";
+  document.head.appendChild(css);
+  function draw(H) { var b = document.getElementById("stock-hold"), ks = Object.keys(H || {});
+    if (!ks.length) { if (b) { b.remove(); } return; }
+    if (!b) { b = document.createElement("section"); b.id = "stock-hold"; b.setAttribute("role", "region"); b.setAttribute("aria-labelledby", "stock-hold-h"); var m = document.querySelector("main") || document.body; m.insertBefore(b, m.firstChild); }
+    b.innerHTML = "<h2 id='stock-hold-h'>" + T.h + "</h2><p>" + T.p + "</p><ul>" + ks.map(function (k) { var h = H[k] || {};
+      return "<li><span class='r'>" + esc(k) + "</span>" + (h.why || []).map(function (w) { return "<span>" + esc(w.t) + "</span>"; }).join("") +
+        (h.unit ? "<span><b>" + T.fix + "</b></span><div class='a'><button type='button' class='no' data-hd='drop' data-ref='" + esc(k) + "'>" + T.dr + "</button></div>"
+                : "<div class='a'><button type='button' class='ok' data-hd='apply' data-ref='" + esc(k) + "'>" + T.ap + "</button><button type='button' class='no' data-hd='drop' data-ref='" + esc(k) + "'>" + T.dr + "</button></div>") + "</li>"; }).join("") + "</ul>"; }
+  function load() { fetch("api/api.php?a=stock_holds", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { draw(j.holds); } }).catch(function () {}); }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hd]"); if (!t) { return; }
+    if (t.getAttribute("data-hd") === "apply" && !confirm(T.conf)) { return; } t.disabled = true;
+    fetch("api/api.php?a=stock_hold_do", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: t.getAttribute("data-ref"), act: t.getAttribute("data-hd") }) }).then(function (r) { return r.json(); }).then(function () { load(); }).catch(function () { t.disabled = false; }); });
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", load); } else { load(); }
+  setInterval(load, 60000);
+})();
+</script>
 </body>
 </html>
