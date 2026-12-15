@@ -2871,9 +2871,12 @@ load();new MutationObserver(function(){card()}).observe(document.documentElement
     if (!ks.length) { if (b) { b.remove(); } return; }
     if (!b) { b = document.createElement("section"); b.id = "stock-hold"; b.setAttribute("role", "region"); b.setAttribute("aria-labelledby", "stock-hold-h"); var m = document.querySelector("main") || document.body; m.insertBefore(b, m.firstChild); }
     b.innerHTML = "<h2 id='stock-hold-h'>" + T.h + "</h2><p>" + T.p + "</p><ul>" + ks.map(function (k) { var h = H[k] || {};
-      return "<li><span class='r'>" + esc(k) + "</span>" + (h.why || []).map(function (w) { return "<span>" + esc(w.t) + "</span>"; }).join("") +
+      return "<li><span class='r'>" + esc(lbl(k)) + "</span>" + (h.why || []).map(function (w) { return "<span>" + esc(w.t) + "</span>"; }).join("") +
         (h.unit ? "<span><b>" + T.fix + "</b></span><div class='a'><button type='button' class='no' data-hd='drop' data-ref='" + esc(k) + "'>" + T.dr + "</button></div>"
                 : "<div class='a'><button type='button' class='ok' data-hd='apply' data-ref='" + esc(k) + "'>" + T.ap + "</button><button type='button' class='no' data-hd='drop' data-ref='" + esc(k) + "'>" + T.dr + "</button></div>") + "</li>"; }).join("") + "</ul>"; }
+  function lbl(k) { var m = String(k).match(/^([a-z0-9]+):(.*)$/i); if (!m) { return k; } var d = new Date(+m[2]); var dt = m[2].length >= 12 && !isNaN(d) ? " · " + d.toLocaleDateString(EN ? "en-US" : "hy-AM", { month: "short", day: "numeric" }) : "";
+    var L = EN ? { inv: "Invoice", call: "Phone order", ro: "Retail order", ro2: "Retail order", wo: "Store order" } : { inv: "Հաշիվ (ինվոյս)", call: "Հեռախոսային պատվեր", ro: "Մանրածախ պատվեր", ro2: "Մանրածախ պատվեր", wo: "Խանութի պատվեր" };
+    return (L[m[1]] || m[1]) + (m[1] === "call" ? dt : " " + m[2]); }
   function load() { fetch("api/api.php?a=stock_holds", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { draw(j.holds); } }).catch(function () {}); }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hd]"); if (!t) { return; }
     if (t.getAttribute("data-hd") === "apply" && !confirm(T.conf)) { return; } t.disabled = true;
