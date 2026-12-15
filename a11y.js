@@ -153,7 +153,7 @@
     /* scrollable areas must be reachable by keyboard (WCAG 2.1.1) */
     var sc = D.querySelectorAll('.of-bd,.fn-wrap,[style*="overflow-x: auto"],[style*="overflow-x:auto"],[style*="overflow: auto"],[style*="overflow:auto"],[style*="overflow-y: auto"],[style*="overflow-y:auto"]');
     for (var k = 0; k < sc.length; k++) { var el = sc[k]; if (el.hasAttribute("tabindex") || el.closest("#nofa-a11y-panel")) { continue; }
-      if (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2) { if (!el.querySelector("a[href],button,input,select,textarea,[tabindex]")) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "region"); if (!el.getAttribute("aria-label")) { el.setAttribute("aria-label", (el.textContent || "").trim().slice(0, 40) || "Scroll"); } } } }
+      if (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2) { if (!el.querySelector("a[href],button,input,select,textarea,[tabindex]")) { el.setAttribute("tabindex", "0"); if (!/^(OL|UL|TABLE)$/.test(el.tagName) && !el.getAttribute("role")) { el.setAttribute("role", "region"); } if (!el.getAttribute("aria-label")) { el.setAttribute("aria-label", (el.textContent || "").trim().slice(0, 40) || "Scroll"); } } } }
     /* safety net: a list box with no name gets one (WCAG 4.1.2) */
     var se = D.querySelectorAll("select:not([aria-label]):not([aria-labelledby]):not([title])"); for (var q2 = 0; q2 < se.length; q2++) {
       var sl = se[q2]; if (sl.closest("label") || (sl.id && D.querySelector('label[for="' + sl.id + '"]'))) { continue; } var o0 = sl.options && sl.options[0]; if (o0 && o0.text) { sl.setAttribute("aria-label", o0.text.trim().slice(0, 60)); } }

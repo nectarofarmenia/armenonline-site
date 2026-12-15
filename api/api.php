@@ -200,9 +200,13 @@ function stock_from_calls($db) {
 }
 // website orders (retail paid orders, approved wholesale orders) → take their goods out. Orders that existed before this was switched on are only marked, never taken.
 function stock_from_site($db) {
-  $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $seed = !kv_get($db, '__stk_site_seed'); $todo = []; $back = [];
+  $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $seed = !kv_get($db, '__stk_site_seed'); $todo = []; $back = []; $PW = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: [];
   $ref = function ($pfx, $o) { $no = (string) ($o['no'] ?? ($o['id'] ?? '')); return $pfx . ($no !== '' ? preg_replace('/[^A-Za-z0-9\-_]/', '', $no) : substr(md5(json_encode($o)), 0, 12)); };
-  foreach ((array) json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) as $o) { if (!is_array($o) || empty($o['items'])) { continue; } $r = $ref('ro:', $o); if (isset($D[$r])) { continue; }
+  foreach ((array) json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) as $o) { if (!is_array($o) || empty($o['items'])) { continue; } $r = $ref('ro:', $o);
+    /* retail pays by card only: a checkout that was opened but never paid is not a sale. It takes nothing; goods an older unpaid checkout took go back once (after a day) */
+    $no0 = (string) ($o['no'] ?? ''); $unp = ($o['pay'] ?? '') === 'card' && empty($o['paid']) && empty($PW[$no0]); $rb = 'rob:' . substr($r, 3);
+    if (isset($D[$r])) { if ($unp && is_array($D[$r]['a'] ?? null) && !isset($D[$rb]) && (int) ($D[$r]['t'] ?? 0) < time() - 86400) { $back[$rb] = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$r]['a']); } if ($unp || !isset($D[$rb])) { continue; } $r = 'ro2:' . substr($r, 3); /* paid after its goods had gone back */ if (isset($D[$r])) { continue; } }
+    elseif ($unp) { continue; }
     $it = []; foreach ((array) $o['items'] as $x) { $i = (int) ($x[0] ?? -1); $q = (float) ($x[1] ?? 0); if ($i >= 0 && $i <= 10 && $q > 0) { $it[] = [$i, $q, 0]; } } $todo[$r] = $it; }
   $s = $db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'"); foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { if ($row['k'] === 'noa-ws-orders|demo') { continue; }
     foreach ((array) json_decode($row['v'], true) as $o) { if (is_array($o) && in_array((string) ($o['ap'] ?? ''), ['cancelled', 'rejected'], true) && empty($o['imported'])) { /* a cancelled or rejected store order gives its reserved goods back (once) */ $r0 = $ref('wo:', $o); $rb = 'wob:' . substr($r0, 3); if (isset($D[$r0]['a']) && is_array($D[$r0]['a']) && !isset($D[$rb])) { $back[$rb] = array_map(function ($x) { return [$x[0], -$x[1], -$x[2]]; }, $D[$r0]['a']); } continue; } if (!is_array($o) || ($o['ap'] ?? '') !== 'approved' || !empty($o['imported'])) { continue; } $r = $ref('wo:', $o); if (isset($D[$r])) { continue; } $pc = ($o['pack'] ?? '') === 'pcs';
@@ -1271,7 +1275,7 @@ switch ($a) {
   case 'pay_create': // customer: Stripe Checkout for a retail web order; amounts computed here, not trusted from the browser
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
     $b = body(); $no = preg_replace('/[^A-Za-z0-9-]/', '', (string) ($b['no'] ?? '')); if ($no === '') { out(['ok' => false, 'err' => 'no']); }
-    $P = [22.00, 19.95, 15.95, 60.00, 24.95, 24.95, 34.95, 34.95, 20.95, 0, 0]; $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut'];
+    $P = [22.00, 19.95, 15.95, 60.00, 25.00, 32.00, 35.00, 35.00, 21.00, 15.00, 18.00]; $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut'];
     $N = ['Gata', 'Khash', 'Khash Broth', 'Khash Set', 'Khinkali', 'Pelmeni', 'Blinchik', 'Mijukov Kufta', 'Chicken Kiev', 'Chicken Cutlets', 'Beef Cutlets'];
     $cr = kv_get($db, 'noa-cost-v2'); if ($cr) { $cv = json_decode($cr['v'], true) ?: []; foreach (($cv['prod'] ?? []) as $pd) { $k = array_search((string) ($pd['id'] ?? ''), $ids, true); $v = (float) (($pd['pr'] ?? [])[0] ?? 0); if ($k !== false && $v > 0) { $P[$k] = round($v, 2); } } }
     $lines = []; $mlines = []; $sub = 0; $form = ['mode' => 'payment', 'client_reference_id' => $no, 'metadata[order]' => $no, 'payment_intent_data[metadata][order]' => $no, 'payment_intent_data[statement_descriptor_suffix]' => substr($no, -10)];
@@ -1300,7 +1304,7 @@ switch ($a) {
     $no = (string) ($j['client_reference_id'] ?? ''); $paid = ($j['payment_status'] ?? '') === 'paid';
     if ($paid && $no !== '') { $L = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($L[$no])) { $pr0 = json_decode((kv_get($db, '__pay|' . $no) ?: ['v' => '{}'])['v'], true) ?: []; $L[$no] = ['amt' => ((int) ($j['amount_total'] ?? 0)) / 100, 'base' => isset($pr0['amt']) ? (float) $pr0['amt'] : null, 'fee' => (float) ($pr0['fee'] ?? 0), 'pi' => (string) ($j['payment_intent'] ?? ''), 't' => now_ms()]; kv_put($db, '__paidweb', json_encode($L)); pay_mails($db, $no, ((int) ($j['amount_total'] ?? 0)) / 100); } }
     if (($paid || ($j['status'] ?? '') === 'complete') && strpos($no, 'WSO:') === 0) { $pw0 = json_decode((kv_get($db, '__pay|' . $no) ?: ['v' => '{}'])['v'], true) ?: []; $wem = strtolower((string) ($pw0['email'] ?? '')); if ($wem !== '') { $ok0 = 'noa-ws-orders|' . $wem; $RO = json_decode((kv_get($db, $ok0) ?: ['v' => '[]'])['v'], true) ?: []; $chg = false; foreach ($RO as $i0 => $o0) { if (is_array($o0) && in_array((string) ($o0['no'] ?? ''), (array) ($pw0['nos'] ?? []), true) && empty($o0['paid'])) { if ($paid) { $RO[$i0]['paid'] = true; $RO[$i0]['paidAt'] = gmdate('c'); unset($RO[$i0]['payDue']); } else { $RO[$i0]['payProc'] = true; } $RO[$i0]['pm'] = (string) ($pw0['m'] ?? 'Card'); $chg = true; $RO[$i0]['u'] = now_ms(); } } if ($chg) { kv_put($db, $ok0, json_encode($RO, JSON_UNESCAPED_UNICODE)); } } }
-    if ($paid) { try { sms_tick($db, true); } catch (Throwable $e) {} }
+    if ($paid) { try { stock_from_site($db); } catch (Throwable $e) {} try { sms_tick($db, true); } catch (Throwable $e) {} }
     out(['ok' => true, 'wso' => strpos($no, 'WSO:') === 0, 'paid' => $paid, 'processing' => !$paid && ($j['status'] ?? '') === 'complete', 'no' => $no, 'amt' => ((int) ($j['amount_total'] ?? 0)) / 100]);
   case 'mail_cfg': // admin: save the order mailbox (password stays on the server)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }

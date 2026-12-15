@@ -188,7 +188,7 @@ button:active:not(:disabled),a.btn:active{filter:brightness(.93)}
 <style id="nofa-acct-clean">@media(max-width:760px){html body .ap-dock{display:none !important}html body .nt-mu{width:44px !important;height:44px !important}html body .of-tab{left:12px !important;right:auto !important;transform:none !important;bottom:calc(env(safe-area-inset-bottom,0px) + 14px) !important;min-height:38px !important;height:38px !important;padding:0 14px !important;font-size:13px !important}}</style>
 <script id="nofa-consent">(function(){var W=window,D=document;if(W.__nofaConsent)return;W.__nofaConsent=1;
 function LG(k){try{return localStorage.getItem(k)}catch(e){return null}}function LSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-var lang=String(LG("noa-lang")||"hy").replace(/"/g,"");
+var lang=String(document.documentElement.lang||LG("noa-lang")||"hy").slice(0,2).replace(/"/g,"");
 var T={hy:{t:"Cookies",p:"Մենք օգտագործում ենք cookies։",set:"Կարգավորել",a:"Ընդունել բոլորը",sel:"Ընդունել ընտրվածը",n:"Միայն անհրաժեշտը",l:"Գաղտնիության քաղաքականություն",c1:"Անհրաժեշտ",d1:"Մուտք, զամբյուղ, լեզու, անվտանգ վճարում։ Միշտ միացված են։",c2:"Վիճակագրություն",d2:"Google Analytics․ օգնում է հասկանալ, թե ինչպես են օգտվում կայքից։",c3:"Մարքեթինգ",d3:"Meta (Facebook/Instagram) և Google Ads․ չափում են գովազդի արդյունքը և ցույց տալիս համապատասխան առաջարկներ։"},
 en:{t:"Cookies",p:"We use cookies.",set:"Settings",a:"Allow all",sel:"Allow selection",n:"Necessary only",l:"Privacy Policy",c1:"Necessary",d1:"Sign-in, cart, language, secure payment. Always on.",c2:"Statistics",d2:"Google Analytics: helps us understand how the site is used.",c3:"Marketing",d3:"Meta (Facebook/Instagram) and Google Ads: measure our ads and show you relevant offers."},
 ru:{t:"Cookies",p:"Мы используем cookies.",set:"Настроить",a:"Разрешить все",sel:"Разрешить выбранные",n:"Только необходимые",l:"Политика конфиденциальности",c1:"Необходимые",d1:"Вход, корзина, язык, безопасная оплата. Всегда включены.",c2:"Статистика",d2:"Google Analytics: помогает понять, как используют сайт.",c3:"Маркетинг",d3:"Meta (Facebook/Instagram) и Google Ads: измеряют рекламу и показывают подходящие предложения."},
@@ -225,6 +225,6 @@ var cache=null;try{cache=JSON.parse(sessionStorage.getItem("noa-ads-c")||"null")
 if(cache&&Date.now()-cache.t<600000){CFG=cache.c;start();pageEv();}
 else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){CFG=(j&&j.ok&&j.cfg)||{};try{sessionStorage.setItem("noa-ads-c",JSON.stringify({t:Date.now(),c:CFG}))}catch(e){}start();pageEv();}).catch(function(){});}
 })();</script>
-<script src="a11y.js?v=3" defer></script>
+<script>window.NOFA_A11Y={keepLang:1};/* this page sets <html lang> itself */</script><script src="a11y.js?v=4" defer></script>
 </body>
 </html>
