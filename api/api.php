@@ -1357,6 +1357,10 @@ switch ($a) {
     if ($code !== 200 || (empty($j['url']) && empty($j['client_secret']))) { out(['ok' => false, 'err' => 'stripe', 'msg' => $j['error']['message'] ?? '']); }
     kv_put($db, '__pay|' . $no, json_encode(['sid' => $j['id'], 'amt' => round($sub + $fee, 2), 'fee' => $fee, 't' => now_ms(), 'lines' => $mlines, 'email' => $em, 'name' => (string) ($b['name'] ?? ''), 'phone' => (string) ($b['phone'] ?? ''), 'addr' => (string) ($b['addr'] ?? ''), 'day' => (string) ($b['day'] ?? ''), 'fm' => (string) ($b['fm'] ?? 'del'), 'site' => $base . '/MyAccount.dc.html'], JSON_UNESCAPED_UNICODE));
     out(['ok' => true, 'url' => $j['url'] ?? '', 'cs' => $j['client_secret'] ?? '', 'total' => round($sub + $fee, 2), 'fee' => $fee]);
+  case 'stripe_perm': // admin: can our Stripe key do the credit-only card flow? (reads only; nothing is charged)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
+    $c1 = 0; $r1 = json_decode((string) stripe_api($sk, 'GET', 'confirmation_tokens/ctoken_permcheck', [], $c1), true) ?: []; $c2 = 0; $r2 = json_decode((string) stripe_api($sk, 'GET', 'payment_intents', ['limit' => 1], $c2), true) ?: [];
+    out(['ok' => true, 'key' => substr($sk, 0, 8) . '…', 'confirmation_tokens' => [$c1, (string) ($r1['error']['message'] ?? '')], 'payment_intents' => [$c2, (string) ($r2['error']['message'] ?? '')]]);
   case 'pay_ct': // wholesale customer: card payment through the Payment Element. Reads the card type from the ConfirmationToken:
     // +3% only for a CREDIT card (Visa/Mastercard rules, legal 2026-12-15). dry=1: only says the fee and total (shown before paying).
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
