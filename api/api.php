@@ -448,6 +448,9 @@ function team_mail($db, $owner, $rec, $m, $hy, $https) {
     : '<p style="margin:0 0 12px;font-size:16px">Hello' . ($d['n'] !== '' ? ' ' . mail_esc($d['n']) : '') . ',</p><p style="margin:0 0 14px"><b>' . mail_esc($d['o']) . '</b> invites you to the <b>' . mail_esc($d['s']) . '</b> team on the <b>Nectar of Armenia</b> wholesale page. Your role: <b>' . $R[$d['r']] . '</b>.</p><p style="margin:0">Press the button, choose your password and sign in with your email.</p>' . $btn;
   $err = null; return smtp_send($mc, $d['e'], $hy ? 'Հրավեր ' . $d['s'] . '-ի թիմին · Nectar of Armenia' : 'Invitation to the ' . $d['s'] . ' team · Nectar of Armenia', mail_tpl($hy ? 'Հրավեր թիմին 👥' : 'Team invitation 👥', $inner, $hy ? 'hy' : 'en'), $err);
 }
+// Card surcharge (legal 2026-12-15): 3% ONLY for credit cards. Debit, prepaid, unknown and bank (ACH) payments: no fee.
+function card_fee($amt) { return round((float) $amt * 0.03, 2); }
+function card_is_credit($pmPreview) { return is_array($pmPreview) && ($pmPreview['type'] ?? '') === 'card' && (($pmPreview['card'] ?? [])['funding'] ?? '') === 'credit'; }
 function stripe_sk($db) { $r = kv_get($db, '__stripe'); $j = $r ? (json_decode($r['v'], true) ?: []) : []; return (string) ($j['sk'] ?? ''); }
 function stripe_api($sk, $method, $path, $form, &$code) {
   $url = (getenv('NOFA_STRIPE_URL') ?: 'https://api.stripe.com/v1/') . $path; $q = http_build_query($form); $code = 0;
@@ -1354,9 +1357,34 @@ switch ($a) {
     if ($code !== 200 || (empty($j['url']) && empty($j['client_secret']))) { out(['ok' => false, 'err' => 'stripe', 'msg' => $j['error']['message'] ?? '']); }
     kv_put($db, '__pay|' . $no, json_encode(['sid' => $j['id'], 'amt' => round($sub + $fee, 2), 'fee' => $fee, 't' => now_ms(), 'lines' => $mlines, 'email' => $em, 'name' => (string) ($b['name'] ?? ''), 'phone' => (string) ($b['phone'] ?? ''), 'addr' => (string) ($b['addr'] ?? ''), 'day' => (string) ($b['day'] ?? ''), 'fm' => (string) ($b['fm'] ?? 'del'), 'site' => $base . '/MyAccount.dc.html'], JSON_UNESCAPED_UNICODE));
     out(['ok' => true, 'url' => $j['url'] ?? '', 'cs' => $j['client_secret'] ?? '', 'total' => round($sub + $fee, 2), 'fee' => $fee]);
+  case 'pay_ct': // wholesale customer: card payment through the Payment Element. Reads the card type from the ConfirmationToken:
+    // +3% only for a CREDIT card (Visa/Mastercard rules, legal 2026-12-15). dry=1: only says the fee and total (shown before paying).
+    $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
+    $b = body(); $me = cust_rec($db, $b['em'] ?? '', 'biz', $b['tok'] ?? ''); if (!$me) { $me = cust_rec($db, $b['em'] ?? '', 'retail', $b['tok'] ?? ''); } if (!$me) { out(['ok' => false, 'err' => 'auth'], 401); } mem_no_pay($me);
+    $em = strtolower(trim((string) $b['em'])); $ref = substr(preg_replace('/[^A-Za-z0-9:,_\-]/', '', (string) ($b['ref'] ?? '')), 0, 200); $ct = preg_replace('/[^A-Za-z0-9_]/', '', (string) ($b['ctoken'] ?? ''));
+    $pr = kv_get($db, '__pay|' . $ref); $pv = $pr ? (json_decode($pr['v'], true) ?: []) : [];
+    if ($ref === '' || $ct === '' || empty($pv['pe']) || strtolower((string) ($pv['email'] ?? '')) !== $em) { out(['ok' => false, 'err' => 'ref']); }
+    $PW0 = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; if (!empty($PW0[$ref])) { out(['ok' => false, 'err' => 'paid']); }
+    $r = stripe_api($sk, 'GET', 'confirmation_tokens/' . $ct, [], $code); $tk = json_decode((string) $r, true) ?: []; if ($code !== 200) { out(['ok' => false, 'err' => 'stripe', 'msg' => $tk['error']['message'] ?? '']); }
+    $pmp = (array) ($tk['payment_method_preview'] ?? []); $credit = card_is_credit($pmp); $funding = (string) ((($pmp['card'] ?? [])['funding'] ?? '') ?: ($pmp['type'] ?? ''));
+    $base = round((float) ($pv['amt'] ?? 0), 2); if ($base < 0.5) { out(['ok' => false, 'err' => 'zero']); } $fee = $credit ? card_fee($base) : 0; $tot = round($base + $fee, 2);
+    if (!empty($b['dry'])) { out(['ok' => true, 'dry' => 1, 'funding' => $funding, 'credit' => $credit, 'base' => $base, 'fee' => $fee, 'total' => $tot]); }
+    if (isset($b['expect']) && abs((float) $b['expect'] - $tot) > 0.005) { out(['ok' => false, 'err' => 'changed', 'total' => $tot]); }
+    $isInv = strpos($ref, 'INV:') === 0; $host = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com'); $base0 = $host . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/');
+    $form = ['amount' => (int) round($tot * 100), 'currency' => 'usd', 'confirm' => 'true', 'confirmation_token' => $ct, 'payment_method_types[0]' => 'card', 'description' => ($isInv ? 'Invoice #' . ($pv['no'] ?? '') : 'Wholesale order ' . implode(', ', (array) ($pv['nos'] ?? []))) . ' — Nectar of Armenia Inc', 'metadata[order]' => $ref, 'metadata[funding]' => $funding, 'metadata[card_fee]' => number_format($fee, 2, '.', ''), 'return_url' => $base0 . '/PartnerAccount.dc.html?pir=' . ($isInv ? 'i' : 'w')];
+    if (filter_var($em, FILTER_VALIDATE_EMAIL)) { $form['receipt_email'] = $em; }
+    $r = stripe_api($sk, 'POST', 'payment_intents', $form, $code); $pi = json_decode((string) $r, true) ?: [];
+    if ($code !== 200 || empty($pi['id'])) { out(['ok' => false, 'err' => 'stripe', 'msg' => $pi['error']['message'] ?? '']); }
+    $lines = (array) ($pv['lines'] ?? []); $lines = array_values(array_filter($lines, function ($l) { return !preg_match('/fee/i', (string) ($l[0] ?? '')); })); if ($fee > 0) { $lines[] = ['Credit card fee (3%)', 1, $fee]; }
+    $pv['pi'] = $pi['id']; $pv['funding'] = $funding; $pv['lines'] = $lines; $pv['cents'] = (int) round($tot * 100); if ($isInv) { $pv['fee'] = $fee; } else { $pv['cfee'] = $fee; } $pv['t'] = now_ms();
+    kv_put($db, '__pay|' . $ref, json_encode($pv, JSON_UNESCAPED_UNICODE));
+    out(['ok' => true, 'status' => (string) ($pi['status'] ?? ''), 'pi' => $pi['id'], 'cs' => ($pi['status'] ?? '') === 'requires_action' ? (string) ($pi['client_secret'] ?? '') : '', 'base' => $base, 'fee' => $fee, 'total' => $tot, 'funding' => $funding]);
   case 'pay_check': // anyone with the session id: confirm with Stripe and record the order as paid (server-side)
     $sk = stripe_sk($db); $b = body(); $sid = preg_replace('/[^A-Za-z0-9_]/', '', (string) ($b['sid'] ?? '')); if ($sk === '' || $sid === '') { out(['ok' => false]); }
-    $r = stripe_api($sk, 'GET', 'checkout/sessions/' . $sid, [], $code); $j = json_decode((string) $r, true) ?: [];
+    if (strpos($sid, 'pi_') === 0) { /* Payment Element payment: read the PaymentIntent and give it the same shape as a Checkout session */
+      $r = stripe_api($sk, 'GET', 'payment_intents/' . $sid, [], $code); $p0 = json_decode((string) $r, true) ?: []; $st0 = (string) ($p0['status'] ?? '');
+      $j = ['client_reference_id' => (string) (($p0['metadata'] ?? [])['order'] ?? ''), 'payment_status' => $st0 === 'succeeded' ? 'paid' : 'unpaid', 'status' => $st0 === 'processing' ? 'complete' : 'open', 'amount_total' => (int) ($p0['amount_received'] ?? 0) ?: (int) ($p0['amount'] ?? 0), 'payment_intent' => $sid]; }
+    else { $r = stripe_api($sk, 'GET', 'checkout/sessions/' . $sid, [], $code); $j = json_decode((string) $r, true) ?: []; }
     if ($code !== 200) { out(['ok' => false, 'err' => 'stripe']); }
     $no = (string) ($j['client_reference_id'] ?? ''); $paid = ($j['payment_status'] ?? '') === 'paid';
     if ($paid && $no !== '') { $L = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($L[$no])) { $pr0 = json_decode((kv_get($db, '__pay|' . $no) ?: ['v' => '{}'])['v'], true) ?: []; $L[$no] = ['amt' => ((int) ($j['amount_total'] ?? 0)) / 100, 'base' => isset($pr0['amt']) ? (float) $pr0['amt'] : null, 'fee' => (float) ($pr0['fee'] ?? 0), 'pi' => (string) ($j['payment_intent'] ?? ''), 't' => now_ms()]; kv_put($db, '__paidweb', json_encode($L)); pay_mails($db, $no, ((int) ($j['amount_total'] ?? 0)) / 100); } }
@@ -1423,7 +1451,13 @@ switch ($a) {
     if (!$v) { out(['ok' => false, 'err' => 'noinv']); }
     $sub = 0; foreach (($v['lines'] ?? []) as $l) { $sub += (float) ($l['q'] ?? 0) * (float) ($l['pr'] ?? 0); } $base = max(0, $sub - (float) ($v['disc'] ?? 0)); $tot = $base + $base * (float) ($v['tax'] ?? 0) / 100 + (float) ($v['ship'] ?? 0);
     $bal = round(max(0, $tot - (float) (($v['paid'] ?? [])['amt'] ?? 0)), 2); if ($bal < 0.5) { out(['ok' => false, 'err' => 'zero']); }
-    $no = (string) ($v['no'] ?? $id); $ach = ($b['m'] ?? '') === 'ach'; $fee = $ach ? 0 : round($bal * 0.03, 2);
+    $no = (string) ($v['no'] ?? $id); $ach = ($b['m'] ?? '') === 'ach';
+    /* card fee (Armen + legal 2026-12-15): Visa/Mastercard allow a surcharge only on CREDIT cards. The fee is never added here;
+       the Payment Element path (pe) reads the card type in pay_ct and adds 3% only to credit cards, after showing it to the customer. */
+    $fee = 0;
+    if (!$ach && !empty($b['pe'])) { $hostp = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com');
+      kv_put($db, '__pay|INV:' . $id, json_encode(['pe' => 1, 'amt' => $bal, 'fee' => 0, 't' => now_ms(), 'no' => $no, 'email' => $em, 'name' => $nm, 'lines' => [['Invoice #' . $no, 1, $bal]], 'site' => $hostp . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/') . '/PartnerAccount.dc.html#invoices'], JSON_UNESCAPED_UNICODE));
+      out(['ok' => true, 'pe' => 1, 'ref' => 'INV:' . $id, 'amt' => $bal, 'feeCredit' => card_fee($bal), 'no' => $no, 'lines' => [['Invoice #' . $no, 1, $bal]]]); }
     $host = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com'); $base0 = $host . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/');
     $form = ['mode' => 'payment', 'client_reference_id' => 'INV:' . $id, 'metadata[invoice]' => $no, 'payment_intent_data[metadata][invoice]' => $no, 'line_items[0][price_data][currency]' => 'usd', 'line_items[0][price_data][product_data][name]' => 'Invoice #' . $no . ' — Nectar of Armenia Inc', 'line_items[0][price_data][unit_amount]' => (int) round($bal * 100), 'line_items[0][quantity]' => 1, 'payment_method_types[0]' => $ach ? 'us_bank_account' : 'card', 'submit_type' => 'pay', 'success_url' => $base0 . '/PartnerAccount.dc.html?invpaid={CHECKOUT_SESSION_ID}#invoices', 'cancel_url' => $base0 . '/PartnerAccount.dc.html#invoices'];
     if (!empty($b['embed'])) { unset($form['success_url'], $form['cancel_url']); $form['ui_mode'] = 'embedded'; $form['return_url'] = $base0 . '/PartnerAccount.dc.html?invpaid={CHECKOUT_SESSION_ID}#invoices'; }
@@ -1445,7 +1479,10 @@ switch ($a) {
     $pcs = ($b['pack'] ?? '') === 'pcs'; $days = max(1, min(10, (int) ($b['days'] ?? count($nos)))); $sub = 0; $lines = [];
     foreach ((array) ($b['items'] ?? []) as $it) { $pi = (int) ($it[0] ?? -1); $q = (int) ($it[1] ?? 0); if (!in_array($pi, $IDX, true) || $q < 1 || $q > 5000) { continue; } $u = $pcs ? $PC[$pi] : $PK[$pi]; if ($u <= 0) { continue; } $sub += $u * $q * $days; $lines[] = [$N[$pi] . ($pcs ? ' · by the piece' : ' · pack') . ($days > 1 ? ' · ' . $days . ' deliveries' : ''), $q * $days, round($u * $q * $days, 2), $u, $pi]; }
     $sub = round($sub, 2); if ($sub < 0.5) { out(['ok' => false, 'err' => 'empty']); }
-    $ach = ($b['m'] ?? '') === 'ach'; $fee = $ach ? 0 : round($sub * 0.03, 2); $ref = 'WSO:' . substr(implode(',', $nos), 0, 180);
+    $ach = ($b['m'] ?? '') === 'ach'; $fee = 0; /* card fee only on credit cards, decided in pay_ct (legal 2026-12-15) */ $ref = 'WSO:' . substr(implode(',', $nos), 0, 180);
+    if (!$ach && !empty($b['pe'])) { $hostp = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com'); $l3 = array_map(function ($l) { return [$l[0], $l[1], $l[2]]; }, $lines);
+      kv_put($db, '__pay|' . $ref, json_encode(['pe' => 1, 'amt' => $sub, 'fee' => 0, 'cfee' => 0, 't' => now_ms(), 'nos' => $nos, 'm' => 'Card', 'email' => $em, 'name' => (string) ($rec['biz'] ?? ''), 'phone' => (string) ($rec['phone'] ?? ''), 'lines' => $l3, 'site' => $hostp . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/') . '/PartnerAccount.dc.html'], JSON_UNESCAPED_UNICODE));
+      out(['ok' => true, 'pe' => 1, 'ref' => $ref, 'amt' => $sub, 'feeCredit' => card_fee($sub), 'lines' => $l3]); }
     $host = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com'); $base0 = $host . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/api.php')), '/');
     $form = ['mode' => 'payment', 'client_reference_id' => $ref, 'metadata[order]' => $ref, 'payment_intent_data[metadata][order]' => $ref, 'payment_method_types[0]' => $ach ? 'us_bank_account' : 'card', 'submit_type' => 'pay', 'success_url' => $base0 . '/PartnerAccount.dc.html?wspaid={CHECKOUT_SESSION_ID}', 'cancel_url' => $base0 . '/PartnerAccount.dc.html?wscancel=1'];
     $IMG = ['img/gata-pouch-v6.jpg', 'img/c8b0737505aa785eed93371b09c8e049.jpg', 'img/c8b0737505aa785eed93371b09c8e049.jpg', 'img/d3fbe1930c2f9c5d58eab675b2128cfd.png', 'img/65940d08dd8a527a15d113ecd1854f3a.webp', 'img/9eb33fd2c3ff435a1314ecd2f69f9245.webp', 'img/645bf576eb7a0134b08d93cb48d381e7.webp', 'img/a6aaa8aa5db20ba68bc42c3406095e44.webp', 'img/6a86ac441cd9dd29b3e3ba1a16934988.webp', 'img/0f5ce6e80b23a0e775ad415e85b7ef0d.webp', 'img/135d0cd80fa69f4a118392eea9b8bcd6.webp'];
@@ -1472,8 +1509,8 @@ switch ($a) {
   case 'pay_sync': // admin: confirm with Stripe any card payments whose customer never came back to the site
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $sk = stripe_sk($db); $L = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; $n = 0;
-    if ($sk !== '') { $s = $db->prepare("SELECT k, v FROM nofa_kv WHERE k LIKE '__pay|%'"); $s->execute(); foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { $ref = substr($row['k'], 6); if (!empty($L[$ref])) { continue; } $pv = json_decode($row['v'], true) ?: []; if (empty($pv['sid']) || now_ms() - (int) ($pv['t'] ?? 0) > 86400000 * 10) { continue; }
-      $r = stripe_api($sk, 'GET', 'checkout/sessions/' . $pv['sid'], [], $code); $j = json_decode((string) $r, true) ?: []; if ($code === 200 && ($j['payment_status'] ?? '') === 'paid') { $L[$ref] = ['amt' => ((int) ($j['amount_total'] ?? 0)) / 100, 'base' => isset($pv['amt']) ? (float) $pv['amt'] : null, 'fee' => (float) ($pv['fee'] ?? 0), 'pi' => (string) ($j['payment_intent'] ?? ''), 't' => now_ms()]; $n++; pay_mails($db, $ref, ((int) ($j['amount_total'] ?? 0)) / 100); } if ($n > 30) { break; } } }
+    if ($sk !== '') { $s = $db->prepare("SELECT k, v FROM nofa_kv WHERE k LIKE '__pay|%'"); $s->execute(); foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { $ref = substr($row['k'], 6); if (!empty($L[$ref])) { continue; } $pv = json_decode($row['v'], true) ?: []; if ((empty($pv['sid']) && empty($pv['pi'])) || now_ms() - (int) ($pv['t'] ?? 0) > 86400000 * 10) { continue; }
+      if (empty($pv['sid'])) { $r = stripe_api($sk, 'GET', 'payment_intents/' . $pv['pi'], [], $code); $p1 = json_decode((string) $r, true) ?: []; $j = ['payment_status' => ($p1['status'] ?? '') === 'succeeded' ? 'paid' : 'unpaid', 'amount_total' => (int) ($p1['amount_received'] ?? 0), 'payment_intent' => $pv['pi']]; } else { $r = stripe_api($sk, 'GET', 'checkout/sessions/' . $pv['sid'], [], $code); $j = json_decode((string) $r, true) ?: []; } if ($code === 200 && ($j['payment_status'] ?? '') === 'paid') { $L[$ref] = ['amt' => ((int) ($j['amount_total'] ?? 0)) / 100, 'base' => isset($pv['amt']) ? (float) $pv['amt'] : null, 'fee' => (float) ($pv['fee'] ?? 0), 'pi' => (string) ($j['payment_intent'] ?? ''), 't' => now_ms()]; $n++; pay_mails($db, $ref, ((int) ($j['amount_total'] ?? 0)) / 100); } if ($n > 30) { break; } } }
     if ($n) { kv_put($db, '__paidweb', json_encode($L)); } out(['ok' => true, 'n' => $n, 'paid' => $L ?: new stdClass()]);
   case 'pay_list': // admin: orders confirmed paid by card
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
