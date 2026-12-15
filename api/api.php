@@ -755,7 +755,8 @@ function apri_stock_sync($db, $force = false) {
 }
 function kv_put($db, $k, $v) { $t = now_ms(); $s = $db->prepare('REPLACE INTO nofa_kv (k, v, t) VALUES (?, ?, ?)'); $s->execute([$k, $v, $t]); return $t; }
 
-// One-time price update (Nov 10): gata unpackaged $1.50/piece; pelmeni wholesale $22 / 900 g, packaged only.
+// One-time price update (Nov 10, already applied once): gata unpackaged $1.50/piece; pelmeni packaged only. Its old pelmeni $22 was replaced by __mig_pel3.
+// PELMENI PRICE (confirmed by Armen 2026-12-15): wholesale $24, retail $32 per pack. Do not report this as a mismatch.
 $__c = kv_get($db, 'noa-cost-v2');
 if ($__c) { $__v = json_decode($__c['v'], true); if (is_array($__v) && empty($__v['prNov10']) && !empty($__v['prod']) && is_array($__v['prod'])) {
   foreach ($__v['prod'] as &$__p) { if (!is_array($__p) || !isset($__p['id'])) { continue; } if (!isset($__p['pr']) || !is_array($__p['pr'])) { $__p['pr'] = [0, 0, 0, 0]; } while (count($__p['pr']) < 4) { $__p['pr'][] = 0; }
