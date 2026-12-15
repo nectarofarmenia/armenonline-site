@@ -1360,7 +1360,8 @@ switch ($a) {
   case 'stripe_perm': // admin: can our Stripe key do the credit-only card flow? (reads only; nothing is charged)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); } $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
     $c1 = 0; $r1 = json_decode((string) stripe_api($sk, 'GET', 'confirmation_tokens/ctoken_permcheck', [], $c1), true) ?: []; $c2 = 0; $r2 = json_decode((string) stripe_api($sk, 'GET', 'payment_intents', ['limit' => 1], $c2), true) ?: [];
-    out(['ok' => true, 'key' => substr($sk, 0, 8) . '…', 'confirmation_tokens' => [$c1, (string) ($r1['error']['message'] ?? '')], 'payment_intents' => [$c2, (string) ($r2['error']['message'] ?? '')]]);
+    $c3 = 0; $r3 = json_decode((string) stripe_api($sk, 'POST', 'payment_intents', ['amount' => 1, 'currency' => 'usd'], $c3), true) ?: []; /* below the $0.50 minimum: Stripe refuses it (400) if we may create, 403 if not — nothing is created */
+    out(['ok' => true, 'key' => substr($sk, 0, 8) . '…', 'pi_create' => [$c3, (string) ($r3['error']['message'] ?? '')], 'confirmation_tokens' => [$c1, (string) ($r1['error']['message'] ?? '')], 'payment_intents' => [$c2, (string) ($r2['error']['message'] ?? '')]]);
   case 'pay_ct': // wholesale customer: card payment through the Payment Element. Reads the card type from the ConfirmationToken:
     // +3% only for a CREDIT card (Visa/Mastercard rules, legal 2026-12-15). dry=1: only says the fee and total (shown before paying).
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
