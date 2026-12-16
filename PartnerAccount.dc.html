@@ -2903,5 +2903,22 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#apri-"]'); if (!a) { return; } e.preventDefault(); var id = a.getAttribute("href").slice(6); if (ACT[id]) { ACT[id](); } }, true);
 })();</script>
 <script src="a11y.js?v=5" defer></script>
+<script id="nofa-store-sms">/* store page: «📲 SMS about my orders» consent (Armen 2026-12-16). Stored on the server as proof (api sms_optin, src store); the admin's «Confirm day & time» texts only stores that turned this on */
+(function () { if (window.__stSms) { return; } window.__stSms = 1;
+  function L() { try { var v = JSON.parse(localStorage.getItem("noa-lang") || '"hy"'); return v === "en" ? "en" : "hy"; } catch (e) { return (localStorage.getItem("noa-lang") || "hy") === "en" ? "en" : "hy"; } }
+  function U() { try { return JSON.parse(localStorage.getItem("noa-user") || "null"); } catch (e) { return null; } }
+  var T = { hy: { h: "📲 SMS ծանուցումներ", p: "Ստացեք պատվերի հաստատումը, առաքման օրն ու ժամը SMS-ով", l: "Ուզում եմ պատվերների մասին SMS ստանալ", c: "Համաձայն եմ ստանալ Nectar of Armenia-ի պատվերների մասին SMS (+1 888 561 0707)։ Հաճախականությունը կախված է պատվերներից։ Կարող են լինել հաղորդագրության և ինտերնետի վճարներ։ Անջատելու համար պատասխանեք STOP։", ok: "✓ Պահված է", no: "Ձեր էջում հեռախոսահամար չկա. ավելացրեք այն «Կարգավորումներ»-ում։" },
+    en: { h: "📲 Text notifications", p: "Get the order confirmation, delivery day and time by SMS", l: "I want texts about my orders", c: "I agree to receive order texts from Nectar of Armenia (+1 888 561 0707). Frequency varies with orders. Msg & data rates may apply. Reply STOP to opt out.", ok: "✓ Saved", no: "Your account has no phone number — add it in Settings." } };
+  function dg(p) { var d = String(p || "").replace(/\D/g, ""); return d.length === 11 && d[0] === "1" ? d.slice(1) : d; }
+  function build() { var u = U(); if (!u || !(u.type === "biz" || u.biz)) { return null; } var t = T[L()], ph = dg(u.phone), key = "noa-smsopt|" + ph, on = localStorage.getItem(key) === "1";
+    var c = document.createElement("section"); c.id = "st-sms"; c.setAttribute("aria-labelledby", "st-sms-h");
+    c.style.cssText = "max-width:1100px;margin:18px auto;padding:18px 20px;border-radius:20px;background:#FFFFFF;border:1.5px solid #E4DCC8;box-shadow:0 6px 20px rgba(19,59,48,.06);font-family:Manrope,'Noto Sans Armenian',sans-serif;color:#1E2A24";
+    c.innerHTML = '<h2 id="st-sms-h" style="margin:0 0 4px;font-family:Fraunces,\'Noto Serif Armenian\',Lora,serif;font-weight:600;font-size:20px;color:#1D5545">' + t.h + '</h2><p style="margin:0 0 12px;color:#4F5B55;font-size:14px">' + t.p + (ph.length === 10 ? ' · <b>(' + ph.slice(0, 3) + ') ' + ph.slice(3, 6) + '-' + ph.slice(6) + '</b>' : '') + '</p>' +
+      (ph.length === 10 ? '<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:15px;font-weight:700"><input type="checkbox" id="st-sms-cb" style="width:22px;height:22px;margin:2px 0 0;accent-color:#1D5545;flex:none"' + (on ? ' checked' : '') + '><span>' + t.l + '<span style="display:block;font-weight:500;font-size:12.5px;color:#4F5B55;margin-top:4px">' + t.c + '</span></span></label><p id="st-sms-m" role="status" style="margin:8px 0 0;font-size:13px;font-weight:700;color:#256846"></p>' : '<p style="margin:0;font-size:14px;color:#8A2E22;font-weight:700">' + t.no + '</p>');
+    var cb = c.querySelector("#st-sms-cb"); if (cb) { cb.onchange = function () { var v = cb.checked; try { localStorage.setItem(key, v ? "1" : "0"); } catch (e) {} var m = c.querySelector("#st-sms-m");
+      fetch("api/api.php?a=sms_optin", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: ph, on: v, src: "store", txt: T.en.c, l: L() }) }).then(function (r) { return r.json(); }).then(function (j) { m.textContent = j && j.ok ? t.ok : "⚠️"; }).catch(function () { m.textContent = "⚠️"; }); }; }
+    return c; }
+  function mount() { if (document.getElementById("st-sms")) { return; } var f = document.querySelector("footer"); if (!f || !f.parentNode) { return; } var c = build(); if (c) { f.parentNode.insertBefore(c, f); } }
+  setInterval(mount, 1500); document.addEventListener("DOMContentLoaded", mount); })();</script>
 </body>
 </html>
