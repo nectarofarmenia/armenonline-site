@@ -682,7 +682,7 @@ function pc(p){return p.useBag?bagU()+num(p.label):num(p.packCost);}
 function avail(p,j){return !((j>=2&&!p.ws)||(j%2===1&&!p.pieceSale));}
 function per(j,p){return j%2===0?p.unit:"հատ";}
 var TABS=[["prod","📦","Ապրանքներ"],["sum","📋","Ամփոփում"],["ing","🥩","Հումքի գներ"],["bag","🛍","Տոպրակներ"],["orders","📞","Պատվերներ"],["month","🧾","Հաշվարկ"],["notes","⚠️","Ուշադրություն"]];
-var ICO={khinkali:"🥟",pelmeni:"🥟",blinchik:"🌯",kufta:"🧆",kiev:"🍗",chcut:"🍗",beefcut:"🥩",gata:"🥐",khash:"🍲",khbroth:"🍲",khset:"🍲"};
+var ICO={khinkali:"🍽",pelmeni:"🍽",blinchik:"🌯",kufta:"🧆",kiev:"🍗",chcut:"🍗",beefcut:"🥩",gata:"🥐",khash:"🍲",khbroth:"🍲",khset:"🍲"};
 function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){return '<button type="button" class="tab'+(S.tab===t[0]?" on":"")+'" data-tab="'+t[0]+'"><i>'+t[1]+'</i>'+t[2]+'</button>';}).join("");}
 document.addEventListener("click",function(e){var cmc=e.target.closest("[data-cmp]");if(cmc){var ck=cmc.getAttribute("data-cmp");if(!S.cmpSel){S.cmpSel=[];}var ix=S.cmpSel.indexOf(ck);if(ix>=0){S.cmpSel.splice(ix,1);}else{if(S.cmpSel.length>=4){alert("Կարելի է համեմատել առավելագույնը 4 հաճախորդ։");e.preventDefault();return;}S.cmpSel.push(ck);}save();render();return;}
   var ivr=e.target.closest("[data-iv]");if(ivr){var iid=ivr.getAttribute("data-iv");IVOPEN=IVOPEN===iid?null:iid;render();ivJump();return;}
@@ -1235,7 +1235,7 @@ render();
 <script id="nofa-emo-img">
 (function () {
   if (window.__nofaEmo) { return; } window.__nofaEmo = 1;
-  var SRC = "img/social/th_00_all.jpg", FULL = "img/social/09_all_products.jpg", CH = "🥟";
+  var SRC = "img/social/th_00_all.jpg", FULL = "img/social/09_all_products.jpg", CH = "🍽";
   var css = document.createElement("style");
   css.textContent = "img.emo-all{width:1.35em;height:1.35em;border-radius:.3em;object-fit:cover;vertical-align:-.3em;margin:0 .12em;cursor:zoom-in;box-shadow:0 1px 3px rgba(0,0,0,.18);display:inline-block}";
   document.head.appendChild(css);
