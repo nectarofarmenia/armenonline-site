@@ -907,6 +907,21 @@ input,select,textarea{box-shadow:inset 0 2px 5px rgba(60,40,0,.16)}
 </sc-if>
 
 <sc-if value="{{tab5}}" hint-placeholder-val="{{false}}">
+<div class="card3d" style="border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px"><div><h1 id="dlvAssign" style="margin: 0; font-family: Fraunces, 'Noto Serif Armenian', Lora, serif; font-weight: 600; font-size: 28px; color: #1D5545; scroll-margin-top: 90px">{{t.delH}}</h1><p style="margin: 4px 0 0; color: #5E6A63">{{t.delP}}</p></div><button type="button" onClick="{{sendApri}}" class="btn-gold" style="min-height: 48px; padding: 0 20px; border-radius: 999px; border: none; color: #133B30; font-family: inherit; font-weight: 800; cursor: pointer">{{apriLabel}}</button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px">
+<sc-for list="{{drvSum}}" as="ds" hint-placeholder-count="4"><div style="border-radius: 16px; padding: 12px 14px; background: {{ds.bg}}; color: {{ds.fg}}"><strong>🚚 {{ds.name}}</strong><div style="font-size: 13px">{{ds.n}} {{t.stops}} · {{ds.cities}}</div></div></sc-for>
+</div>
+<sc-for list="{{byCity}}" as="bc" hint-placeholder-count="3">
+<div style="border-top: 1.5px solid #E4DCC8; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+<strong style="color: #1D5545; font-size: 17px">📍 {{bc.city}} <span style="color: #5C6660; font-weight: 600; font-size: 14px">· {{bc.n}} {{t.stops}}</span></strong>
+<sc-for list="{{bc.orders}}" as="o" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; padding: 6px 0"><strong style="min-width: 96px">{{o.no}}</strong><span style="flex: 1 1 160px"><span onClick="{{o.openProf}}" style="font-weight: 800; color: #1D5545; text-decoration: underline; text-decoration-color: rgba(29,85,69,.35); text-underline-offset: 3px; cursor: pointer">{{o.cust}}</span></span><span class="ad-tag {{o.typeCls}}">{{o.typeL}}</span><span class="ad-tag st{{o.st}}">{{o.stL}}</span>
+<select class="fld" aria-label="🚚 {{o.cust}}" style="min-height: 38px; width: auto" onChange="{{o.setDriver}}"><sc-for list="{{o.drvOpts}}" as="d" hint-placeholder-count="4"><option value="{{d.v}}" selected="{{d.sel}}">{{d.label}}</option></sc-for></select></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
 <section class="card3d" aria-labelledby="curOrdH" style="border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px">
 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px"><h2 id="curOrdH" style="margin: 0; font-family: Fraunces, 'Noto Serif Armenian', Lora, serif; font-weight: 600; font-size: 22px; color: #1D5545">📦 {{cur.h}}</h2><span style="font-size: 13px; color: #5C6660">{{cur.p}}</span></div>
 <sc-if value="{{cur.none}}" hint-placeholder-val="{{false}}"><p style="margin: 0; color: #5C6660">{{cur.noneL}}</p></sc-if>
@@ -943,21 +958,6 @@ input,select,textarea{box-shadow:inset 0 2px 5px rgba(60,40,0,.16)}
 <p style="margin: 0; color: #5E6A63; font-size: 14px">Հաճախորդներն ու խանութները, որոնց քաղաքը դեռ մեր առաքման գոտում չէ։ Խմբավորված է ըստ քաղաքի՝ պահանջարկը տեսնելու համար։</p>
 <sc-if value="{{crNone}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 14px; border-radius: 14px; background: #F3EBD7; color: #5E6A63">Առաջարկներ դեռ չկան։</p></sc-if>
 <sc-for list="{{crGroups}}" as="g" hint-placeholder-count="2"><div style="border: 1.5px solid #ECE3CF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center"><strong style="font-size: 17px; color: #1D5545">📍 {{g.city}}</strong><span style="font-weight: 800; color: #7A5A12; background: #FFF1D6; padding: 4px 12px; border-radius: 999px">{{g.n}} առաջարկ · ZIP {{g.zips}}</span></div><sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2"><div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; padding: 6px 10px; border-radius: 10px; background: #FBF9F4"><span>{{r.tag}}</span><strong>{{r.who}}</strong><span style="color: #5C6660">{{r.email}}</span><span style="color: #5C6660">{{r.note}}</span><span style="margin-left: auto; color: #656B62">{{r.at}}</span></div></sc-for></div></sc-for>
-</div>
-<div class="card3d" style="border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px"><div><h1 id="dlvAssign" style="margin: 0; font-family: Fraunces, 'Noto Serif Armenian', Lora, serif; font-weight: 600; font-size: 28px; color: #1D5545; scroll-margin-top: 90px">{{t.delH}}</h1><p style="margin: 4px 0 0; color: #5E6A63">{{t.delP}}</p></div><button type="button" onClick="{{sendApri}}" class="btn-gold" style="min-height: 48px; padding: 0 20px; border-radius: 999px; border: none; color: #133B30; font-family: inherit; font-weight: 800; cursor: pointer">{{apriLabel}}</button></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px">
-<sc-for list="{{drvSum}}" as="ds" hint-placeholder-count="4"><div style="border-radius: 16px; padding: 12px 14px; background: {{ds.bg}}; color: {{ds.fg}}"><strong>🚚 {{ds.name}}</strong><div style="font-size: 13px">{{ds.n}} {{t.stops}} · {{ds.cities}}</div></div></sc-for>
-</div>
-<sc-for list="{{byCity}}" as="bc" hint-placeholder-count="3">
-<div style="border-top: 1.5px solid #E4DCC8; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
-<strong style="color: #1D5545; font-size: 17px">📍 {{bc.city}} <span style="color: #5C6660; font-weight: 600; font-size: 14px">· {{bc.n}} {{t.stops}}</span></strong>
-<sc-for list="{{bc.orders}}" as="o" hint-placeholder-count="2">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; padding: 6px 0"><strong style="min-width: 96px">{{o.no}}</strong><span style="flex: 1 1 160px"><span onClick="{{o.openProf}}" style="font-weight: 800; color: #1D5545; text-decoration: underline; text-decoration-color: rgba(29,85,69,.35); text-underline-offset: 3px; cursor: pointer">{{o.cust}}</span></span><span class="ad-tag {{o.typeCls}}">{{o.typeL}}</span><span class="ad-tag st{{o.st}}">{{o.stL}}</span>
-<select class="fld" aria-label="🚚 {{o.cust}}" style="min-height: 38px; width: auto" onChange="{{o.setDriver}}"><sc-for list="{{o.drvOpts}}" as="d" hint-placeholder-count="4"><option value="{{d.v}}" selected="{{d.sel}}">{{d.label}}</option></sc-for></select></div>
-</sc-for>
-</div>
-</sc-for>
 </div>
 </sc-if>
 
