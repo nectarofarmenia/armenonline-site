@@ -145,6 +145,10 @@
     }
     /* footer: a ♿ button that opens the settings, next to the statement link */
     var fl = D.querySelectorAll(".nofa-a11y-fl"); for (var f2 = 0; f2 < fl.length; f2++) { var nx = fl[f2].nextElementSibling; if (!(nx && nx.classList.contains("nofa-a11y-fb"))) { var fbtn = D.createElement("button"); fbtn.type = "button"; fbtn.className = "nofa-a11y-mi nofa-a11y-fb"; lbl(fbtn); fl[f2].parentNode.insertBefore(fbtn, fl[f2].nextSibling); } }
+    /* page with no ☰ menu and no footer (e.g. My invoices): a plain ♿ button at the very bottom of the page, not floating */
+    if (CFG.fab === undefined) { var fbk = D.getElementById("nofa-a11y-bot"); var other = D.querySelector(".nofa-a11y-mi:not(#nofa-a11y-bot)");
+      if (!other && !fbk) { var bw = D.createElement("div"); bw.id = "nofa-a11y-botw"; bw.style.cssText = "text-align:center;padding:18px 12px calc(env(safe-area-inset-bottom,0px) + 18px)"; var bb = D.createElement("button"); bb.type = "button"; bb.id = "nofa-a11y-bot"; bb.className = "nofa-a11y-mi nofa-a11y-fb"; lbl(bb); bw.appendChild(bb); D.body.appendChild(bw); }
+      else if (other && fbk) { var w0 = D.getElementById("nofa-a11y-botw"); if (w0) { w0.remove(); } } }
     /* footer link next to Privacy */
     var pv = CFG.footer === false ? [] : D.querySelectorAll('footer a[href="Legal.html#privacy"], a[href="Legal.html#privacy"]'); for (var j = 0; j < pv.length; j++) {
       var a = pv[j]; if (a.closest("#nofa-consent,[class*=consent],[class*=cookie],.mob-panel,#nofa-a11y-panel") || (a.nextElementSibling && (a.nextElementSibling.classList.contains("nofa-a11y-fl") || a.nextElementSibling.classList.contains("nofa-a11y-sep")))) { continue; }
