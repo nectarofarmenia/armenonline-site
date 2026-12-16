@@ -1310,6 +1310,35 @@ switch ($a) {
   case 'sms_info':
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $c = sms_conf($db); out(['ok' => true, 'on' => !empty($c['key']), 'provider' => $c['provider'] ?? '', 'from' => isset($c['from']) ? substr($c['from'], 0, -4) . '••••' : '']);
+  case 'ord_confirm': // admin: confirm an order's delivery day + approximate time and e-mail the customer «your order is confirmed» (Armen 2026-12-16)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $no = substr(preg_replace('/[^A-Za-z0-9-]/', '', (string) ($b['no'] ?? '')), 0, 40); $to = trim((string) ($b['email'] ?? ''));
+    $day = (string) ($b['day'] ?? ''); $slot = substr(trim((string) ($b['slot'] ?? '')), 0, 40); $hy = ($b['lang'] ?? 'en') === 'hy';
+    if ($no === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) { out(['ok' => false, 'err' => 'bad']); }
+    $CF = json_decode((kv_get($db, '__ordconf') ?: ['v' => '{}'])['v'], true) ?: []; $rec = ['day' => $day, 'slot' => $slot, 'at' => gmdate('c'), 'mail' => false, 'to' => $to];
+    $m = mail_cfg($db); $err = null;
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'no_email'; }
+    elseif (empty($m['user'])) { $err = 'no_mail'; }
+    else {
+      $dt = DateTime::createFromFormat('Y-m-d', $day, new DateTimeZone('America/Los_Angeles'));
+      $MH = ['հունվարի', 'փետրվարի', 'մարտի', 'ապրիլի', 'մայիսի', 'հունիսի', 'հուլիսի', 'օգոստոսի', 'սեպտեմբերի', 'հոկտեմբերի', 'նոյեմբերի', 'դեկտեմբերի'];
+      $dL = $hy ? ((int) $dt->format('j') . ' ' . $MH[(int) $dt->format('n') - 1]) : $dt->format('l, F j');
+      $nm = trim((string) ($b['name'] ?? '')); $tot = (float) ($b['total'] ?? 0);
+      $inner = '<p style="margin:0 0 14px;font-size:16px">' . ($hy ? 'Բարև' : 'Hello') . ($nm !== '' ? ' ' . mail_esc($nm) : '') . ',</p>'
+        . '<p style="margin:0 0 14px;font-size:15px">' . ($hy ? 'Ձեր պատվերը <b>' . mail_esc($no) . '</b> հաստատված է ✓' : 'Your order <b>' . mail_esc($no) . '</b> is confirmed ✓') . '</p>'
+        . '<table style="width:100%;border-collapse:collapse;font-size:15px"><tr><td style="padding:8px 0;color:#5C6660">' . ($hy ? 'Առաքման օր' : 'Delivery day') . '</td><td style="padding:8px 0;text-align:right;font-weight:bold">' . mail_esc($dL) . '</td></tr>'
+        . ($slot !== '' ? '<tr><td style="padding:8px 0;color:#5C6660">' . ($hy ? 'Մոտավոր ժամ' : 'Approximate time') . '</td><td style="padding:8px 0;text-align:right;font-weight:bold">' . mail_esc($slot) . '</td></tr>' : '')
+        . ($tot > 0 ? '<tr><td style="padding:8px 0;color:#5C6660;border-top:1px solid #E4DCC8">' . ($hy ? 'Գումար' : 'Total') . '</td><td style="padding:8px 0;text-align:right;font-weight:bold;color:#1D5545;border-top:1px solid #E4DCC8">$' . number_format($tot, 2) . '</td></tr>' : '') . '</table>'
+        . '<p style="margin:16px 0 0;font-size:15px">' . ($hy ? 'Առաքման օրը վարորդը ճանապարհին լինելիս կստանաք հետևելու հղում։' : 'On the delivery day you will get a tracking link when the driver is on the way.') . '</p>'
+        . '<p style="margin:16px 0 0;color:#6B756F;font-size:13px">' . ($hy ? 'Հարցերի դեպքում պատասխանեք այս նամակին կամ զանգահարեք +1 (515) 588-5555։' : 'Questions? Reply to this email or call +1 (515) 588-5555.') . '</p>';
+      $e = null; $ok = smtp_send($m, $to, ($hy ? 'Պատվերը հաստատված է · ' : 'Order confirmed · ') . $no . ' · Nectar of Armenia', mail_tpl($hy ? 'Ձեր պատվերը հաստատված է ✓' : 'Your order is confirmed ✓', $inner, $hy ? 'hy' : 'en'), $e);
+      $rec['mail'] = (bool) $ok; if (!$ok) { $err = 'send: ' . substr((string) $e, 0, 120); }
+    }
+    $CF[$no] = $rec; kv_put($db, '__ordconf', json_encode(array_slice($CF, -400, null, true), JSON_UNESCAPED_UNICODE));
+    out(['ok' => $err === null, 'err' => $err, 'rec' => $rec]);
+  case 'ord_conf_get': // admin: confirmations already sent
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    out(['ok' => true, 'data' => json_decode((kv_get($db, '__ordconf') ?: ['v' => '{}'])['v'], true) ?: (object) []]);
   case 'sms_send': // admin: [{to, text}] up to 100 per call
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $c = sms_conf($db); if (empty($c['key'])) { out(['ok' => false, 'err' => 'no_sms']); }
