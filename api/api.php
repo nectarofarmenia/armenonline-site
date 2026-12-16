@@ -193,6 +193,7 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
   // pieces per pack (cost sheet packPcs, else the site default), so an order mixing packs and pieces is stored in pieces
   $PPK = ['gata' => 12, 'khash' => 1, 'khbroth' => 1, 'khset' => 1, 'khinkali' => 10, 'pelmeni' => 35, 'blinchik' => 10, 'kufta' => 10, 'kiev' => 6, 'chcut' => 6, 'beefcut' => 6];
   $IPD = []; foreach ((array) ((json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: [])['list'] ?? []) as $v0) { if (is_array($v0) && ($v0['st'] ?? '') === 'paid') { foreach ((array) ($v0['ord'] ?? []) as $c0) { $IPD[(string) $c0] = 1; } } } // phone orders whose invoice is paid
+  $ONW = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: [];
   $imp = 0; $upd = 0; $cprofKey = null; foreach ((array) ($cv['cprof'] ?? []) as $ck => $q) { if (substr((string) $ck, -2) === '|w' && isset($W[$nrm(substr((string) $ck, 0, -2))])) { $cprofKey = $ck; } }
   foreach ((array) ($cv['calls'] ?? []) as $c) { if (!is_array($c) || ($c['type'] ?? '') !== 'w' || !isset($W[$nrm($c['name'] ?? '')])) { continue; }
     $no = 'NofA-T-' . strtoupper(substr(md5((string) ($c['id'] ?? json_encode($c))), 0, 6)); $L = []; $tot = 0; $anyPcs = false; $anyPk = false; foreach ((array) ($c['lines'] ?? []) as $l) { $pr = $PR[(int) ($l[0] ?? -1)] ?? null; if (!is_array($pr)) { continue; } $pcs = ((int) ($l[1] ?? 0)) === 1; $q = (float) ($l[2] ?? 0); $u = isset($l[3]) && $l[3] !== null ? (float) $l[3] : (float) (($pr['pr'] ?? [])[2 + ($pcs ? 1 : 0)] ?? 0); $tot += $q * $u; $pid = (string) ($pr['id'] ?? ''); $si = $SI[$pid] ?? null; if ($si === null || $q <= 0) { continue; } if ($pcs) { $anyPcs = true; } else { $anyPk = true; } $L[] = [$si, $q, $pcs, (float) ($pr['packPcs'] ?? 0) > 0 ? (float) $pr['packPcs'] : ($PPK[$pid] ?? 1), $u]; }
@@ -201,11 +202,12 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
     $pmL = ['cash' => 'Cash', 'zelle' => 'Zelle', 'card' => 'Card', 'book' => 'Paid'][(string) ($c['pay'] ?? '')] ?? 'Paid';
     $d = (string) ($c['ddate'] ?? ($c['date'] ?? '')); $iso = preg_match('/^\d{4}-\d{2}-\d{2}/', $d) ? substr($d, 0, 10) . 'T12:00:00.000Z' : gmdate('c');
     // status from the delivery day (LA date): past = delivered, today = on the way, later = approved with the day set
-    $td = (new DateTime('now', new DateTimeZone('America/Los_Angeles')))->format('Y-m-d'); $stD = !empty($c['past']) || substr($iso, 0, 10) < $td ? 2 : (substr($iso, 0, 10) === $td ? 1 : 0);
+    // «Ճանապարհին» only once the driver tapped this customer's address in Chef Apri (noa-onway), not just because it is the day (Armen 2026-12-16)
+    $td = (new DateTime('now', new DateTimeZone('America/Los_Angeles')))->format('Y-m-d'); $onw = isset($ONW['NofA-T-' . substr((string) ($c['id'] ?? ''), -5)]); $stD = !empty($c['past']) || substr($iso, 0, 10) < $td ? 2 : ($onw ? 1 : 0);
     $pdC = $stD === 2 || !empty($c['paid']) || isset($IPD[(string) ($c['id'] ?? '')]); if (!$pdC) { $stD = 0; } // not paid yet = not on the way
     if (isset($have[$no])) { $j = $have[$no] - 1; $o1 = $RO[$j]; if (!is_array($o1) || empty($o1['imported'])) { continue; } $n1 = array_merge($o1, ['items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2)]); $n1['paid'] = $pdC; $n1['pm'] = $pdC ? $pmL : ''; unset($n1['payProc'], $n1['payDue']); if (!$pdC) { $n1['payDue'] = true; if ((int) ($n1['st'] ?? 0) === 1) { $n1['st'] = 0; } }
       // the owner moved the delivery day on the cost page → the store sees the new day and status; otherwise a passed day turns into «delivered»
-      if ((string) ($o1['date'] ?? '') !== $iso) { $n1['date'] = $iso; $n1['reqDate'] = $iso; $n1['st'] = $stD; } elseif ($stD > (int) ($o1['st'] ?? 0)) { $n1['st'] = $stD; }
+      if ((string) ($o1['date'] ?? '') !== $iso) { $n1['date'] = $iso; $n1['reqDate'] = $iso; $n1['st'] = $stD; } elseif ($stD > (int) ($o1['st'] ?? 0)) { $n1['st'] = $stD; } elseif ((int) ($o1['st'] ?? 0) === 1 && $stD === 0) { $n1['st'] = 0; }
       if ($n1 != $o1) { $RO[$j] = $n1; $upd++; } continue; }
     if (is_array($rec)) { if (empty($rec['phone']) && !empty($c['phone'])) { $rec['phone'] = mb_substr((string) $c['phone'], 0, 40); } if (empty($rec['addr']) && !empty($c['addr'])) { $rec['addr'] = mb_substr((string) $c['addr'], 0, 160); } }
     $RO[] = ['no' => $no, 'date' => $iso, 'reqDate' => $iso, 'at' => $iso, 'items' => $items, 'pack' => $allPcs ? 'pcs' : 'pk', 'amt' => round($tot, 2), 'st' => $stD, 'ap' => 'approved', 'paid' => $pdC, 'pm' => $pdC ? $pmL : '', 'by' => 'Nectar of Armenia', 'imported' => 1, 'src' => 'phone'] + ($pdC ? [] : ['payDue' => true]); $have[$no] = count($RO); $imp++; }
@@ -321,9 +323,36 @@ function apri_watch($db, $force = false) {
       if (in_array($st, ['done', 'delivered'], true)) { $out[] = ['🚚 Առաքված · ' . $id, 'Ստացավ՝ ' . mb_substr((string) ($rs['signer'] ?? '—'), 0, 40) . (!empty($d['has_photo']) ? ' · 📷' : '') . (!empty($d['has_sig']) ? ' · ✍️' : ''), 'Admin.dc.html']; }
       elseif (in_array($st, ['failed', 'skipped', 'problem'], true)) { $out[] = ['⚠️ Առաքումը չկայացավ · ' . $id, mb_substr((string) ($rs['note'] ?? ($rs['reason'] ?? $st)), 0, 120), 'Admin.dc.html']; } }
     if (count($seen) > 400) { $seen = array_slice($seen, -400, null, true); } $P['dn'] = $seen; $P['ds'] = $mx; }
+  try { apri_enroute($db, $t['v'], $P, $out); } catch (Throwable $e) {}
   kv_put($db, '__apriw', json_encode($P, JSON_UNESCAPED_UNICODE));
   foreach (array_slice($out, 0, 8) as $x) { push_admin($db, $x[0], $x[1], $x[2]); }
   return ['n' => count($out), 'first' => $first];
+}
+// «Ճանապարհին» from the driver (Armen 2026-12-16): the first time the driver opens navigation to a stop in Chef Apri,
+// the stop gets enroute_at. Here: remember it (noa-onway, read by the admin and the phone-order import), move the store
+// order to «Ճանապարհին» with a notification on the store's page, and tell the admin. The SMS goes from sms_tick.
+function apri_enroute($db, $tk, &$P, &$out) {
+  $c = 0; $since = (string) ($P['es'] ?? gmdate('c', time() - 2 * 86400));
+  $rows = json_decode((string) apri_rpc('nofa_enroute', ['p_token' => $tk, 'p_since' => $since], $c), true);
+  if (!is_array($rows) || !$rows) { return 0; }
+  $ON = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: []; $new = []; $mx = $since;
+  foreach ($rows as $r) { if (!is_array($r)) { continue; } $id = (string) ($r['id'] ?? ''); $at = (string) ($r['enroute_at'] ?? ''); if ($at > $mx) { $mx = $at; }
+    if ($id === '' || isset($ON[$id])) { continue; } $ON[$id] = $at !== '' ? $at : gmdate('c'); $new[$id] = $r; }
+  $P['es'] = $mx; if (!$new) { return 0; }
+  if (count($ON) > 400) { $ON = array_slice($ON, -400, null, true); }
+  kv_put($db, 'noa-onway', json_encode($ON));
+  $N = json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []; $nN = 0;
+  $s = $db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'");
+  foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { if ($row['k'] === 'noa-ws-orders|demo') { continue; } $L = json_decode($row['v'], true); if (!is_array($L)) { continue; } $ch = false;
+    foreach ($L as $i => $o) { if (!is_array($o)) { continue; } $no = preg_replace('/^NOA-/', 'NofA-', (string) ($o['no'] ?? '')); if (!isset($new[$no])) { continue; }
+      if ((int) ($o['st'] ?? 0) >= 1 || in_array((string) ($o['ap'] ?? ''), ['cancelled', 'rejected'], true)) { continue; }
+      $L[$i]['st'] = 1; $L[$i]['roadAt'] = $ON[$no]; $ch = true; $nN++;
+      $N[] = ['id' => 'n' . base_convert((string) now_ms(), 10, 36) . bin2hex(random_bytes(2)), 'to' => 'biz:' . substr($row['k'], 14), 'kind' => 'road', 'title' => '🚚 Ձեր պատվերը ճանապարհին է',
+        'body' => $no . ' · վարորդը դուրս եկավ դեպի ձեզ։', 'url' => 'PartnerAccount.dc.html', 'at' => gmdate('c')]; }
+    if ($ch) { kv_put($db, $row['k'], json_encode($L, JSON_UNESCAPED_UNICODE)); } }
+  if ($nN) { if (count($N) > 150) { $N = array_slice($N, -150); } kv_put($db, 'noa-notify', json_encode($N, JSON_UNESCAPED_UNICODE)); try { apns_from_notify($db); } catch (Throwable $e) {} }
+  foreach ($new as $id => $r) { $out[] = ['🚚 Ճանապարհին · ' . $id, 'Վարորդը սեղմեց հասցեն և դուրս եկավ դեպի հաճախորդ։', 'Admin.dc.html']; }
+  return count($new);
 }
 function cinvite_do($db, $b, $https) {
     $in = is_array($b['acc'] ?? null) ? $b['acc'] : []; $em = strtolower(trim((string) ($in['email'] ?? '')));
@@ -465,8 +494,8 @@ function sms_conf($db) { $r = kv_get($db, '__sms'); return $r ? (json_decode($r[
 function sms_e164($p) { $d = preg_replace('/\D/', '', (string) $p); if (strlen($d) === 10) { return '+1' . $d; } if (strlen($d) === 11 && $d[0] === '1') { return '+' . $d; } return ''; }
 // ---- automatic order SMS (only to customers who agreed): confirmed → delivery-day morning → delivered → payment received ----
 function sms_tpl($k, $l, $v) {
-  $hy = ['c' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Առաքում՝ {d}։ STOP՝ դադարեցնել', 'cp' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Վերցնել՝ {d}։ STOP՝ դադարեցնել', 't' => 'Nectar of Armenia: այսօր կբերենք ձեր պատվերը{eta}', 'w' => 'Nectar of Armenia: վարորդը ճանապարհին է, կհասնի ~30 րոպեում {link}', 'd' => 'Nectar of Armenia: պատվերը առաքված է։ Շնորհակալություն, բարի ախորժակ!', 'p' => 'Nectar of Armenia: վճարումը ստացվել է{amt}։ Շնորհակալություն!'];
-  $en = ['c' => 'Nectar of Armenia: order {no} confirmed. Delivery {d}. Reply STOP to opt out.', 'cp' => 'Nectar of Armenia: order {no} confirmed. Pickup {d}. Reply STOP to opt out.', 't' => 'Nectar of Armenia: we deliver your order today{eta}.', 'w' => 'Nectar of Armenia: your driver is on the way, arriving in ~30 min. {link}', 'd' => 'Nectar of Armenia: order {no} delivered. Thank you, enjoy!', 'p' => 'Nectar of Armenia: payment received{amt} for order {no}. Thank you!'];
+  $hy = ['c' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Առաքում՝ {d}։ STOP՝ դադարեցնել', 'cp' => 'Nectar of Armenia: պատվեր {no} ընդունված է։ Վերցնել՝ {d}։ STOP՝ դադարեցնել', 't' => 'Nectar of Armenia: այսօր կբերենք ձեր պատվերը{eta}', 'w' => 'Nectar of Armenia: վարորդը ճանապարհին է դեպի ձեզ։ {link}', 'd' => 'Nectar of Armenia: պատվերը առաքված է։ Շնորհակալություն, բարի ախորժակ!', 'p' => 'Nectar of Armenia: վճարումը ստացվել է{amt}։ Շնորհակալություն!'];
+  $en = ['c' => 'Nectar of Armenia: order {no} confirmed. Delivery {d}. Reply STOP to opt out.', 'cp' => 'Nectar of Armenia: order {no} confirmed. Pickup {d}. Reply STOP to opt out.', 't' => 'Nectar of Armenia: we deliver your order today{eta}.', 'w' => 'Nectar of Armenia: your driver is on the way to you. {link}', 'd' => 'Nectar of Armenia: order {no} delivered. Thank you, enjoy!', 'p' => 'Nectar of Armenia: payment received{amt} for order {no}. Thank you!'];
   $T = $l === 'hy' ? $hy : $en; $s = $T[$k] ?? ''; foreach ($v as $a => $b) { $s = str_replace('{' . $a . '}', (string) $b, $s); } return trim(preg_replace('/\s+/u', ' ', $s));
 }
 function sms_day($iso, $l) { $t = strtotime((string) $iso); if (!$t) { return $l === 'hy' ? 'շուտով' : 'soon'; } return $l === 'hy' ? date('d.m', $t) : date('D n/j', $t); }
@@ -494,7 +523,7 @@ function sms_tick($db, $force = false) {
   $TK = []; $tk = kv_get($db, '__apri_token'); $live = [];
   foreach ($O as $id => $o) { if (empty($SENT[$id . '|d']) && !$o['pk']) { $live[] = $id; } }
   if ($tk && $live) { $cc = 0; $rows = json_decode((string) apri_rpc('nofa_track_tokens', ['p_token' => $tk['v'], 'p_ids' => array_slice($live, 0, 200)], $cc), true); foreach ((array) $rows as $r) { if (is_array($r) && isset($r['id'])) { $TK[(string) $r['id']] = $r; } } }
-  $base = 'https://nectarofarmenia.com'; $sent = []; $errs = []; $nw = 0;
+  $base = 'https://nectarofarmenia.com'; $sent = []; $errs = []; $nw = 0; $ONW = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: [];
   $send = function ($id, $k, $txt, $ph) use ($db, $c, &$SENT, &$sent, &$errs) { if (!empty($SENT[$id . '|' . $k])) { return; } $e = null; $ok = sms_one($c, $ph, $txt, $e); $SENT[$id . '|' . $k] = ['t' => now_ms(), 'ok' => $ok]; if ($ok) { $sent[] = $id . '|' . $k; } else { $errs[] = $id . '|' . $k . ': ' . $e; }
     $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = [gmdate('c'), $id, $k, $ok, $ok ? '' : $e]; kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); };
   foreach ($O as $id => $o) { $l = $o['l']; $r = $TK[$id] ?? null; $st = (string) ($r['status'] ?? ''); $dd = (string) ($r['ddate'] ?? '') ?: $o['day'];
@@ -502,10 +531,11 @@ function sms_tick($db, $force = false) {
     if (!empty($o['paid']) && empty($SENT[$id . '|p'])) { $am = $o['amt'] > 0 ? ($l === 'hy' ? ', $' : ', $') . number_format($o['amt'], 2) : ''; $send($id, 'p', sms_tpl('p', $l, ['no' => $o['no'], 'amt' => $l === 'hy' ? $am : ($am !== '' ? ' (' . substr($am, 2) . ')' : '')]), $o['ph']); }
     if ($o['pk'] || $st === 'failed') { continue; }
     if ($st === 'delivered') { $dt = strtotime((string) ($r['done_at'] ?? '')); if (!$dt || $dt > time() - 6 * 3600) { $send($id, 'd', sms_tpl('d', $l, ['no' => $o['no']]), $o['ph']); } else { $SENT[$id . '|d'] = ['t' => now_ms(), 'skip' => 1]; } continue; }
+    // the driver tapped this customer's address in Chef Apri → «on the way» text with the tracking link (Armen 2026-12-16)
+    if (isset($ONW[$id]) && $st === 'assigned' && empty($SENT[$id . '|w'])) { $lk = preg_match('/^[a-f0-9]{20}$/', (string) ($r['tok'] ?? '')) ? $base . '/Track.html?t=' . $r['tok'] : ''; if (empty($SENT[$id . '|t'])) { $SENT[$id . '|t'] = ['t' => now_ms(), 'skip' => 1]; } $send($id, 'w', sms_tpl('w', $l, ['link' => $lk]), $o['ph']); continue; }
     if ($dd !== $today) { continue; }
     $eta = (string) ($r['eta'] ?? '');
     if (empty($SENT[$id . '|t']) && $hr >= 8 && $hr < 18 && ($eta !== '' || $hr >= 10)) { $send($id, 't', sms_tpl('t', $l, ['eta' => sms_eta($eta, $l)]), $o['ph']); continue; }
-    // 'driver on the way' SMS removed at Armen's request (2026-11-28)
   }
   $cut = now_ms() - 60 * 86400000; foreach ($SENT as $k => $v) { if ((int) ($v['t'] ?? 0) < $cut) { unset($SENT[$k]); } }
   kv_put($db, '__sms_sent', json_encode($SENT)); return ['ok' => true, 'orders' => count($O), 'sent' => $sent, 'err' => $errs];

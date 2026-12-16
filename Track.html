@@ -72,7 +72,7 @@ h1{margin:2px 0 0;font-family:Fraunces,"Noto Serif Armenian",serif;font-weight:6
   function hm(iso) { var d = new Date(iso); if (isNaN(d)) { return ""; } return lang === "en" ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
   function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function dayL(s) { var n = new Date(); if (s === ymd(n)) { return tr("today"); } n.setDate(n.getDate() + 1); if (s === ymd(n)) { return tr("tom"); } var x = new Date(s + "T12:00:00"); return isNaN(x) ? s : x.toLocaleDateString(lang === "en" ? "en-US" : "hy-AM", { weekday: "long", month: "short", day: "numeric" }); }
-  function stage() { if (!D) { return 0; } if (D.status === "delivered") { return 3; } if (D.status === "failed") { return -1; } if (!D.planned) { return 0; } return D.ahead != null && D.ahead <= 2 ? 2 : 1; }
+  function stage() { if (!D) { return 0; } if (D.status === "delivered") { return 3; } if (D.status === "failed") { return -1; } if (!D.enroute) { return 0; } return 1; } /* «on the way» only after the driver set off to this customer (Armen 2026-12-16) */
   function render() {
     var app = document.getElementById("app"); document.getElementById("lang").textContent = tr("sw"); document.documentElement.lang = lang;
     if (state === "load") { return; }
