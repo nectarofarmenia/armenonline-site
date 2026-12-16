@@ -723,7 +723,7 @@ document.addEventListener("click",function(e){var cmc=e.target.closest("[data-cm
   else if(act==="cmpme"){S.cmpSel=[S.prof];S.cmpBack=S.tab;S.tab="cmp";hpush();save();render();window.scrollTo(0,0);return;}
   else if(act==="cmpback"){if(history.state&&history.state.ct==="cmp"){history.back();return;}S.tab=S.cmpBack||"orders";}
   else if(act==="smsdone"){S.justSaved=null;save();setTimeout(render,50);return;}
-  else if(act==="cpaid"){var cc=S.calls[ri];cc.paid=!cc.paid;}
+  else if(act==="cpaid"){var cc=S.calls[ri];cc.paid=!cc.paid;try{invCallPaid(cc);}catch(e){}}
   else if(act==="cdel"){if(!confirm("Ջնջե՞լ այս պատվերը")){return;}var dc=S.calls[ri];S.calls.splice(ri,1);try{stkBack(dc);}catch(e){}}
   else if(act==="addfix"){S.fixed.push(["Նոր ծախս",0]);}
   else if(act==="delfix"){S.fixed.splice(ri,1);}
@@ -847,6 +847,9 @@ function viewNotes(){return '<div class="card"><h2>Ինչ գտա ձեր հաշվ
 var SITE2ID={0:"gata",1:"khash",2:"khash",3:"khash",4:"khinkali",5:"pelmeni",6:"blinchik",7:"kufta",8:"kiev",9:"chcut",10:"beefcut"};
 var PAYL={cash:"Կանխիկ",zelle:"Zelle",card:"Քարտ",site:"Կայքում"};
 function pidx(id){for(var i=0;i<S.prod.length;i++){if(S.prod[i].id===id){return i;}}return -1;}
+/* goods go out only after payment, so a delivered phone order (or one whose delivery day has passed) counts as paid, same as the admin and store pages (Armen 2026-12-15); a paid invoice of the order counts too */
+function invPaidIds(){var M={};try{((JSON.parse(localStorage.getItem("noa-inv2")||"null")||{}).list||[]).forEach(function(v){if(v&&v.st==="paid"){(v.ord||[]).forEach(function(i){M[i]=1;});}});}catch(e){}return M;}
+function callPaid(c,M){var d=String(c.ddate||c.date||"").slice(0,10);return !!(c.paid||c.past||(d&&d<today())||(M||invPaidIds())[c.id]);}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
 var DRV=(function(){try{var a=JSON.parse(localStorage.getItem("noa-drivers")||"null");if(Array.isArray(a)&&a.length){return a.map(function(d){return d.name+(d.st==="off"?" (անջատված)":"");});}}catch(e){}return ["Arsen","Gor","Narek"];})();var SLOTS=["9:00–12:00","12:00–15:00","15:00–18:00"];
 function plusDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
@@ -854,7 +857,7 @@ function newDraft(){return {ddate:plusDays(2),slot:SLOTS[0],drv:-1,date:today(),
 function chOf(type,unit){return (type==="w"?2:0)+(unit===1?1:0);}
 function bizName(em){try{var A=JSON.parse(localStorage.getItem("noa-accounts")||"{}")||{};for(var k in A){var a=A[k];if(a&&a.email&&a.email.toLowerCase()===em&&a.biz){return a.biz;}}}catch(e){}return em;}
 function sales(){var out=[];
-  (S.calls||[]).forEach(function(c,k){out.push({src:"phone",k:k,id:"p"+k,type:c.type,date:c.date,name:c.name,phone:c.phone,addr:c.addr||"",book:!!c.book,pay:c.pay,paid:!!c.paid,lines:c.lines.map(function(l){return {pi:+l[0],j:chOf(c.type,+l[1]),q:num(l[2]),up:l[3]!=null?num(l[3]):null};}),total:null});});
+  var IPD=invPaidIds();(S.calls||[]).forEach(function(c,k){out.push({src:"phone",k:k,id:"p"+k,type:c.type,date:c.date,name:c.name,phone:c.phone,addr:c.addr||"",book:!!c.book,pay:c.pay,paid:callPaid(c,IPD),lines:c.lines.map(function(l){return {pi:+l[0],j:chOf(c.type,+l[1]),q:num(l[2]),up:l[3]!=null?num(l[3]):null};}),total:null});});
   try{(JSON.parse(localStorage.getItem("noa-orders")||"[]")||[]).forEach(function(o){if(!o||!o.items){return;}var ls=[];o.items.forEach(function(x){var pi=pidx(SITE2ID[x[0]]);if(pi>=0){ls.push({pi:pi,j:0,q:num(x[1])});}});out.push({src:"site",type:"r",date:String(o.day||"").slice(0,10),name:o.email||"Կայք",pay:"site",paid:true,lines:ls,total:num(String(o.total||"0").replace(/[^0-9.]/g,""))});});}catch(e){}
   try{for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(!key||key.indexOf("noa-ws-orders|")!==0||key==="noa-ws-orders|demo"){continue;}(JSON.parse(localStorage.getItem(key)||"[]")||[]).forEach(function(o){if(!o||o.ap!=="approved"||o.imported){return;}/* imported = copies of phone orders (already counted above) */var ls=[];(o.items||[]).forEach(function(x){var pi=pidx(SITE2ID[x[0]]);if(pi>=0){ls.push({pi:pi,j:o.pack==="pcs"?3:2,q:num(x[1])});}});out.push({src:"site",type:"w",date:String(o.date||"").slice(0,10),name:bizName(key.slice(14)),pay:"site",paid:!!(o.paid||(o.chargedAt&&!o.payDue)),lines:ls,total:null});});}}catch(e){}
   out.forEach(function(s){var cost=0,rev=0,pcs=0;s.lines.forEach(function(l){var p=S.prod[l.pi];if(!p){return;}var c=calc(p);var upr=l.up!=null?l.up:p.pr[l.j];rev+=l.q*upr;cost+=l.q*c.cost[l.j];pcs+=l.q*(l.j%2===0?p.packPcs:1);l.rev=l.q*upr;l.cost=l.q*c.cost[l.j];l.pcs=l.q*(l.j%2===0?p.packPcs:1);});if(s.total==null){s.total=rev;}s.cost=cost;s.profit=s.total-cost;s.pcs=pcs;});
@@ -1310,6 +1313,11 @@ function invEnsure(c){if(!c||!c.id||!c.name||!(c.lines||[]).length)return false;
  var v={id:"inv"+Date.now().toString(36)+Math.floor(Math.random()*1e3),no:("000"+(mx+1)).slice(-4),ck:ck,c:{n:c.name,t:t,a:pf.addr||c.addr||"",e:pf.email||c.email||"",p:pf.phone||c.phone||""},d:d,du:du,terms:terms,lang:"en",pt:t,lines:lines,disc:0,tax:0,ship:0,note:"",st:c.paid?"paid":"sent",ord:[c.id],created:new Date().toISOString(),auto:1,log:[[new Date().toISOString(),"Ստեղծվեց ավտոմատ՝ հեռախոսային պատվերից"]]};
  if(c.paid){var tot=0;lines.forEach(function(x){tot+=x.q*x.pr;});v.paid={d:String(c.date||d).slice(0,10),m:INV_PM[c.pay]||"",amt:tot};}
  D.list.push(v);try{localStorage.setItem("noa-inv2",JSON.stringify(D));}catch(e){return false;}return true;}
+/* «Հաստատել վճարումը» on a phone order also marks its own invoice (one invoice = this one order); taking the tick back undoes only a mark made here */
+function invCallPaid(c){var D=JSON.parse(localStorage.getItem("noa-inv2")||"null");if(!D||!Array.isArray(D.list))return;var tag="call:"+c.id,ch=false;D.list.forEach(function(v){var o=(v&&v.ord)||[];if(!v||o.length!==1||String(o[0])!==String(c.id)||v.st==="void"||v.st==="draft")return;var own=v.paid&&v.paid.by===tag;
+ if(c.paid&&v.st!=="paid"){var s=0;(v.lines||[]).forEach(function(l){s+=(+l.q||0)*(+l.pr||0);});var b=Math.max(0,s-(+v.disc||0)),t=Math.round((b+b*(+v.tax||0)/100+(+v.ship||0))*100)/100;v.paid={d:today(),m:INV_PM[c.pay]||"",amt:t,by:tag,was:+((v.paid||{}).amt)||0};v.st="paid";}
+ else if(!c.paid&&v.st==="paid"&&own){var w=+v.paid.was||0;v.st="sent";if(w>0){v.paid={d:v.paid.d,m:v.paid.m,amt:w};}else{delete v.paid;}}else return;
+ (v.log=v.log||[]).push([new Date().toISOString(),c.paid?"Վճարված · նշվեց հեռախոսային պատվերից":"Վճարման նշումը հանվեց հեռախոսային պատվերից"]);ch=true;});if(ch)localStorage.setItem("noa-inv2",JSON.stringify(D));}
 function invEnsureRecent(){var td=today(),n=0;(S.calls||[]).forEach(function(c){if(c&&!c.past&&!c.book&&String(c.ddate||c.date||"")>=td){if(invEnsure(c))n++;}});return n;}
 </script>
 <script>setTimeout(function(){try{if(invEnsureRecent()){var y0=window.scrollY;render();window.scrollTo(0,y0);}}catch(e){}},8000);</script>
