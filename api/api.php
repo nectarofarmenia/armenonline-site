@@ -386,12 +386,13 @@ function apri_enroute($db, $tk, &$P, &$out) {
   $c = 0; $since = (string) ($P['es'] ?? gmdate('c', time() - 2 * 86400));
   $rows = json_decode((string) apri_rpc('nofa_enroute', ['p_token' => $tk, 'p_since' => $since], $c), true);
   if (!is_array($rows) || !$rows) { return 0; }
-  $ON = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: []; $new = []; $mx = $since;
+  $ON = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: []; $new = []; $sv = 0; $mx = $since;
   foreach ($rows as $r) { if (!is_array($r)) { continue; } $id = (string) ($r['id'] ?? ''); $at = (string) ($r['enroute_at'] ?? ''); if ($at > $mx) { $mx = $at; }
-    if ($id === '' || isset($ON[$id])) { continue; } $ON[$id] = $at !== '' ? $at : gmdate('c'); $new[$id] = $r; }
-  $P['es'] = $mx; if (!$new) { return 0; }
+    if ($id === '' || isset($ON[$id])) { continue; } $ON[$id] = $at !== '' ? $at : gmdate('c'); $sv = 1;
+    if ((string) ($r['status'] ?? 'assigned') !== 'assigned') { continue; } /* already delivered (or failed): a late «on the way» would reach the store after the goods (Voskevaz 2026-12-16) */ $new[$id] = $r; }
+  $P['es'] = $mx; if (!$sv) { return 0; }
   if (count($ON) > 400) { $ON = array_slice($ON, -400, null, true); }
-  kv_put($db, 'noa-onway', json_encode($ON));
+  kv_put($db, 'noa-onway', json_encode($ON)); if (!$new) { return 0; }
   $N = json_decode((kv_get($db, 'noa-notify') ?: ['v' => '[]'])['v'], true) ?: []; $nN = 0;
   $s = $db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'");
   foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) { if ($row['k'] === 'noa-ws-orders|demo') { continue; } $L = json_decode($row['v'], true); if (!is_array($L)) { continue; } $ch = false;
