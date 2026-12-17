@@ -222,6 +222,56 @@ function ws_hist_import($db, $em, $names, &$rec = null) {
 // every wholesale store (also those still waiting for a real email: their orders move with the email later) gets its phone orders as history
 function ws_hist_all($db) { $n = 0; try { foreach ((array) (json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []) as $ak => $ar) { $ae = strtolower((string) ($ar['email'] ?? ''));
     if (is_array($ar) && (substr((string) $ak, -4) === '|biz' || ($ar['type'] ?? '') === 'biz') && $ae !== '' && $ae !== 'demo') { $n += ws_hist_import($db, $ae, [$ar['importedFrom'] ?? '', $ar['biz'] ?? '']); } } } catch (Throwable $e) {} return $n; }
+// Store-page (partner) orders get their invoice automatically too, like phone orders (Armen 2026-12-16: Voskevaz delivered, no invoice).
+// One invoice per approved order (found again by ord / wsno), numbered after the store's last invoice; a cancelled order voids its unpaid invoice.
+function ws_inv_ensure($db) {
+  $nrm = function ($x) { return preg_replace('/[^a-z0-9\x{0531}-\x{0587}]+/u', '', mb_strtolower((string) $x)); };
+  $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: []; if (!isset($IV['list']) || !is_array($IV['list'])) { $IV['list'] = []; }
+  $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []); $CP = (array) ($C['cprof'] ?? []);
+  $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
+  $SI = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut'];
+  $EN = ['khinkali' => 'Khinkali', 'pelmeni' => 'Pelmeni', 'blinchik' => 'Blinchiki (stuffed crepes)', 'kufta' => 'Stuffed Kufta', 'kiev' => 'Chicken Kiev', 'chcut' => 'Chicken Cutlets', 'beefcut' => 'Beef Cutlets', 'gata' => 'Gata', 'khash' => 'Khash', 'khbroth' => 'Khash broth', 'khset' => 'Khash set'];
+  $PPK = ['gata' => 12, 'khash' => 1, 'khbroth' => 1, 'khset' => 1, 'khinkali' => 10, 'pelmeni' => 35, 'blinchik' => 10, 'kufta' => 10, 'kiev' => 6, 'chcut' => 6, 'beefcut' => 6];
+  $PM = ['zelle' => 'Zelle', 'card' => 'Քարտ', 'cash' => 'Կանխիկ'];
+  $tz = new DateTimeZone('America/Los_Angeles'); $day = function ($s) use ($tz) { $t = strtotime((string) $s); return $t ? (new DateTime('@' . $t))->setTimezone($tz)->format('Y-m-d') : ''; };
+  $byOrd = []; foreach ($IV['list'] as $i => $v) { if (!is_array($v)) { continue; } foreach ((array) ($v['ord'] ?? []) as $o) { $byOrd[(string) $o] = $i; } if (!empty($v['wsno'])) { $byOrd[(string) $v['wsno']] = $i; } }
+  $ch = 0; $made = [];
+  foreach ($db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    $em = strtolower(substr($r['k'], 14)); $acc = null; foreach ($A as $ak => $ar) { if (is_array($ar) && strtolower((string) ($ar['email'] ?? '')) === $em && (($ar['type'] ?? '') === 'biz' || substr((string) $ak, -4) === '|biz')) { $acc = $ar; break; } }
+    if (!$acc || $em === '' || $em === 'demo') { continue; }
+    foreach ((array) (json_decode($r['v'], true) ?: []) as $o) {
+      if (!is_array($o) || !empty($o['imported']) || empty($o['no'])) { continue; } $no = (string) $o['no']; $ap = (string) ($o['ap'] ?? '');
+      $od = $day($o['at'] ?? ($o['date'] ?? '')); if ($od === '' || strcmp($od, '2026-12-15') < 0) { continue; } // only new orders: older test orders stay as they were
+      if (isset($byOrd[$no])) { $i = $byOrd[$no]; $v = $IV['list'][$i];
+        if (in_array($ap, ['cancelled', 'rejected'], true) && !empty($v['wsno']) && !in_array((string) ($v['st'] ?? ''), ['void', 'paid'], true)) { $IV['list'][$i]['st'] = 'void'; $IV['list'][$i]['log'][] = [gmdate('c'), 'Չեղարկվեց՝ պատվերը չեղարկվել է']; $ch++; }
+        elseif (!empty($v['wsno']) && !empty($o['paid']) && ($v['st'] ?? '') === 'sent') { $tot = 0; foreach ((array) $v['lines'] as $l) { $tot += (float) ($l['q'] ?? 0) * (float) ($l['pr'] ?? 0); } $IV['list'][$i]['st'] = 'paid'; $IV['list'][$i]['paid'] = ['d' => $day($o['paidAt'] ?? '') ?: gmdate('Y-m-d'), 'm' => $PM[strtolower((string) ($o['pm'] ?? ''))] ?? (string) ($o['pm'] ?? ''), 'amt' => round($tot, 2)]; $IV['list'][$i]['log'][] = [gmdate('c'), 'Վճարված՝ խանութի էջից']; $ch++; }
+        continue; }
+      if ($ap !== 'approved' || !empty($o['await'])) { continue; }
+      // the store's customer key: the one its earlier invoices / cost-sheet profile use
+      $names = array_filter([(string) ($acc['biz'] ?? ''), (string) ($acc['importedFrom'] ?? '')]); $ck = '';
+      foreach ($CP as $k0 => $q0) { if (is_array($q0) && substr((string) $k0, -2) === '|w' && strtolower((string) ($q0['em'] ?? '')) === $em) { $ck = (string) $k0; break; } }
+      if ($ck === '') { foreach ($IV['list'] as $v0) { if (is_array($v0) && ($v0['c']['t'] ?? '') === 'w') { foreach ($names as $nm) { if ($nrm($v0['c']['n'] ?? '') === $nrm($nm)) { $ck = (string) $v0['ck']; break 2; } } } } }
+      if ($ck === '') { $ck = $nrm($names ? reset($names) : $em) . '|w'; }
+      $pf = (array) ($CP[$ck] ?? []); $cn = ''; foreach ($IV['list'] as $v0) { if (is_array($v0) && ($v0['ck'] ?? '') === $ck && !empty($v0['c']['n'])) { $cn = (string) $v0['c']['n']; } } if ($cn === '') { $cn = $names ? reset($names) : $em; }
+      $pcs = ((string) ($o['pack'] ?? 'pk')) === 'pcs'; $its = array_values(array_filter((array) ($o['items'] ?? []), function ($x) { return is_array($x) && (float) ($x[1] ?? 0) > 0; }));
+      $amt = (float) ($o['amt'] ?? 0); $lines = [];
+      foreach ($its as $it) { $pid = $SI[(int) ($it[0] ?? -1)] ?? ''; if ($pid === '') { continue; } $q = (float) $it[1]; $pp = $PPK[$pid] ?? 10; $pr = isset($it[2]) ? (float) $it[2] : 0.0;
+        if (!$pr) { foreach ($PR as $p0) { if (is_array($p0) && ($p0['id'] ?? '') === $pid) { $pp = (int) ($p0['packPcs'] ?? $pp) ?: $pp; $pr = (float) (($p0['pr'] ?? [])[$pcs ? 3 : 2] ?? 0); if (!$pr && $pcs && (float) (($p0['pr'] ?? [])[2] ?? 0)) { $pr = (float) $p0['pr'][2] / $pp; } } } }
+        if (count($its) === 1 && $amt > 0) { $pr = $amt / $q; } // the order's own total wins (what the store saw and paid)
+        $lines[] = ['pid' => $pid, 'desc' => $EN[$pid] ?? $pid, 'u' => $pcs ? 1 : 0, 'pp' => $pp, 'q' => $q, 'pr' => round($pr, 2), 'un' => '', 'ord' => $no]; }
+      if (!$lines) { continue; }
+      $mx = 0; foreach ($IV['list'] as $v0) { if (is_array($v0) && ($v0['ck'] ?? '') === $ck) { $mx = max($mx, (int) substr(preg_replace('/\D/', '', (string) ($v0['no'] ?? '')), -4)); } }
+      $d = $day($o['reqDate'] ?? '') ?: $od; $du = (new DateTime($d . ' 12:00:00', $tz))->modify('+7 days')->format('Y-m-d');
+      $v = ['id' => 'inv' . base_convert((string) now_ms(), 10, 36) . random_int(100, 999), 'no' => str_pad((string) ($mx + 1), 4, '0', STR_PAD_LEFT), 'ck' => $ck,
+        'c' => ['n' => $cn, 't' => 'w', 'a' => (string) ($pf['addr'] ?? ($acc['addr'] ?? '')), 'e' => (string) ($pf['email'] ?? ($acc['invEmail'] ?? ($acc['email'] ?? ''))), 'p' => (string) ($pf['phone'] ?? ($acc['phone'] ?? ''))],
+        'd' => $d, 'du' => $du, 'terms' => 7, 'lang' => 'en', 'pt' => 'w', 'lines' => $lines, 'disc' => 0, 'tax' => 0, 'ship' => 0, 'note' => '', 'st' => !empty($o['paid']) ? 'paid' : 'sent',
+        'ord' => [$no], 'wsno' => $no, 'created' => gmdate('c'), 'auto' => 1, 'log' => [[gmdate('c'), 'Ստեղծվեց ավտոմատ՝ խանութի էջի պատվերից ' . $no]]];
+      if (!empty($o['paid'])) { $tot = 0; foreach ($lines as $l) { $tot += $l['q'] * $l['pr']; } $v['paid'] = ['d' => $day($o['paidAt'] ?? '') ?: $d, 'm' => $PM[strtolower((string) ($o['pm'] ?? ''))] ?? (string) ($o['pm'] ?? ''), 'amt' => round($tot, 2)]; }
+      $IV['list'][] = $v; $byOrd[$no] = count($IV['list']) - 1; $made[] = $cn . ' #' . $v['no']; $ch++; } }
+  if ($ch) { $new = json_encode($IV, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); kv_hist($db, 'noa-inv2', $new); kv_put($db, 'noa-inv2', $new);
+    if ($made) { try { push_admin_safe($db, '🧾 Նոր հաշիվ', implode(', ', $made)); } catch (Throwable $e) {} } }
+  return $made;
+}
 function stock_from_calls($db) {
   $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []);
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
@@ -233,6 +283,7 @@ function stock_from_calls($db) {
     if ($it && stock_out($db, 'call:' . $id, $it)) { $n++; stock_log($db, 'call:' . $id, $it); $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; } }
   // every wholesale store with a real email gets its phone orders in its order history at once (not only when it opens its page)
   ws_hist_all($db);
+  try { ws_inv_ensure($db); } catch (Throwable $e) {}
   return $n;
 }
 // website orders (retail paid orders, approved wholesale orders) → take their goods out. Orders that existed before this was switched on are only marked, never taken.
@@ -1193,6 +1244,7 @@ switch ($a) {
     }
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { try { stock_from_invoices($db); } catch (Throwable $e) {} }
+    foreach (array_keys($done) as $dk) { if (strpos((string) $dk, 'noa-ws-orders|') === 0) { try { ws_inv_ensure($db); } catch (Throwable $e) {} break; } }
     if (isset($done['noa-cost-v2']) || isset($done['noa-inv2'])) { try { sms_tick($db, true); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { register_shutdown_function(function () use ($db) { if (function_exists('fastcgi_finish_request')) { @fastcgi_finish_request(); } elseif (function_exists('litespeed_finish_request')) { @litespeed_finish_request(); } try { inv_mail_tick($db); } catch (Throwable $e) {} }); } // invoice PDFs by email, after the reply
     if (isset($done['noa-stock']) || isset($done['noa-soldout'])) { try { notify_tick($db); } catch (Throwable $e) {} }
