@@ -139,6 +139,19 @@ function stock_pend_flush($db, $products = null) {
     if ($c >= 200 && $c < 300 && is_array($res) && !empty($res['ok'])) { unset($P[$ref]); $n++; } elseif ($c === 404) { break; } }
   kv_put($db, '__stock_pend', json_encode($P ?: new stdClass(), JSON_UNESCAPED_UNICODE)); return $n;
 }
+// boxes → Chef Apri lots (nofa_pack_out, oldest expiry first; negative = back). Kept until Chef Apri says ok; a missing function (404) waits.
+function stock_ppend_flush($db, $products = null) {
+  $Q = json_decode((kv_get($db, '__stock_ppend') ?: ['v' => '{}'])['v'], true) ?: []; if (!$Q) { return 0; }
+  $t = kv_get($db, '__apri_token'); if (!$t) { return 0; }
+  if ($products === null) { $c0 = 0; $sk = json_decode((string) apri_rpc('nofa_stock', ['p_token' => $t['v']], $c0), true); $products = is_array($sk) ? (array) ($sk['products'] ?? []) : []; }
+  $ID = []; foreach ((array) $products as $pr) { $i = apri_idx($pr['name'] ?? ''); if ($i >= 0 && !isset($ID[$i]) && !empty($pr['id'])) { $ID[$i] = (string) $pr['id']; } }
+  if (!$ID) { return 0; } $n = 0; $ch = false;
+  foreach ($Q as $ref => $r) { $it = []; foreach ((array) ($r['it'] ?? []) as $x) { $i = (int) ($x[0] ?? -1); if (!isset($ID[$i])) { continue; } $it[] = ['id' => $ID[$i], 'packs' => (float) ($x[1] ?? 0)]; }
+    if (!$it) { unset($Q[$ref]); $ch = true; continue; }
+    $c = 0; $res = json_decode((string) apri_rpc('nofa_pack_out', ['p_token' => $t['v'], 'p_ref' => 'pk:' . (string) $ref, 'p_items' => $it], $c), true);
+    if ($c >= 200 && $c < 300 && is_array($res) && !empty($res['ok'])) { unset($Q[$ref]); $n++; $ch = true; } else { break; } }
+  if ($ch) { kv_put($db, '__stock_ppend', json_encode($Q ?: new stdClass(), JSON_UNESCAPED_UNICODE)); } return $n;
+}
 // ===== PACK vs PIECE (Armen 2026-12-15: «երբեք այս թվերը չխառնվեն») =====
 // Every source turns its order line into [slot, packs, pieces] ONLY through stock_item(), with the unit spelled out as 'pack' or 'pcs'.
 // A unit that is missing or unknown is never guessed: the order waits in __stock_hold and the admin is asked.
@@ -173,16 +186,18 @@ function stock_out($db, $ref, $items, $force = false) {
     $why = []; foreach ($need as $i => $nd) { $hv = (float) ($L[$i] ?? 0); if ($nd > $hv + 0.5) { $why[] = ['i' => $i, 'need' => $nd, 'have' => $hv, 't' => $NM[$i] . '՝ պատվերը ' . trim($txt[$i] ?? '') . ' Պետք է ' . $nd . ' հատ, պահեստում չփաթեթավորված ' . $hv . ' հատ է։']; } }
     if ($why) { return stock_hold($db, $ref, $items, $why); } }
   if (isset($H0[$ref])) { stock_hold_clear($db, $ref); }
-  $loose = []; $A = [];
+  $loose = []; $A = []; $boxes = [];
   foreach ((array) $items as $x) { $i = (int) ($x[0] ?? -1); if ($i < 0 || $i > 10) { continue; } $pk = (float) ($x[1] ?? 0); $pc = (float) ($x[2] ?? 0); $pkU = $pk;
     if ($pk > 0) { $have = (float) $S[$i]; $use = min($have, $pk); $pkU = $use; $S[$i] = $have - $use; $rest = $pk - $use; if ($rest > 0 && $PP[$i] > 1) { $pc += $rest * $PP[$i]; } }
     elseif ($pk < 0) { $S[$i] = (float) $S[$i] - $pk; }
-    $A[] = [$i, $pkU, $pc];
+    $A[] = [$i, $pkU, $pc]; if ($pkU != 0 && $PP[$i] > 1) { $boxes[] = [$i, $pk < 0 ? $pk : $pkU]; }
     if ($pc != 0) { if ($PP[$i] > 1) { $loose[] = [$i, $pc]; $L[$i] = max(0, (float) $L[$i] - $pc); } else { $S[$i] = max(0, (float) $S[$i] - $pc); } } }
   kv_put($db, 'noa-stock', json_encode(array_values($S))); kv_put($db, 'noa-stock-pcs', json_encode(array_values($L)));
+  // boxes sold or put back go to Chef Apri's lots too (Armen 2026-12-17 «Ա»; needs supabase/pack-out.sql, until then they wait in __stock_ppend)
+  if ($boxes) { $Q = json_decode((kv_get($db, '__stock_ppend') ?: ['v' => '{}'])['v'], true) ?: []; $Q[$ref] = ['it' => $boxes, 't' => time()]; kv_put($db, '__stock_ppend', json_encode($Q, JSON_UNESCAPED_UNICODE)); }
   if ($loose) { $P = json_decode((kv_get($db, '__stock_pend') ?: ['v' => '{}'])['v'], true) ?: []; $P[$ref] = ['it' => $loose, 't' => time()]; kv_put($db, '__stock_pend', json_encode($P, JSON_UNESCAPED_UNICODE)); }
   $D[$ref] = ['t' => time(), 'a' => $A]; if (count($D) > 3000) { $D = array_slice($D, -2500, null, true); } kv_put($db, '__stock_done', json_encode($D));
-  try { stock_pend_flush($db); } catch (Throwable $e) {} try { apri_stock_sync($db); } catch (Throwable $e) {}
+  try { stock_pend_flush($db); } catch (Throwable $e) {} try { stock_ppend_flush($db); } catch (Throwable $e) {} try { apri_stock_sync($db); } catch (Throwable $e) {}
   return true;
 }
 // phone orders saved on the cost page → take their goods out (server side, so no page has to stay open)
@@ -378,6 +393,7 @@ function apri_watch($db, $force = false) {
   try { stock_from_site($db); } catch (Throwable $e) {}
   try { stock_from_invoices($db); } catch (Throwable $e) {}
   try { stock_pend_flush($db); } catch (Throwable $e) {}
+  try { stock_ppend_flush($db); } catch (Throwable $e) {}
   if (!kv_get($db, '__mig_khk800')) { try { $kr = khk_set800($db, $t['v']); kv_put($db, '__mig_khk800', json_encode($kr + ['at' => gmdate('c')], JSON_UNESCAPED_UNICODE)); if (!empty($kr['ok'])) { push_admin_safe($db, '✅ Խինկալի · պահեստը ուղղվեց', 'Չփաթեթավորված խինկալի՝ 800 հատ (Chef Apri-ում և կայքում)։'); } } catch (Throwable $e) { kv_put($db, '__mig_khk800', json_encode(['err' => $e->getMessage()])); } }
   $code = 0; $r = apri_rpc('nofa_stock', ['p_token' => $t['v']], $code); $sk = json_decode((string) $r, true);
   if (is_array($sk) && isset($sk['products'])) { $mk = []; $pkd = []; $un = []; $nmm = [];
