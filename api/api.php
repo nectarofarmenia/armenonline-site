@@ -392,7 +392,7 @@ function khk_set800($db, $tok) {
   $g = $get(); $rep['after_un'] = $g ? $g[1] : null; $rep['ok'] = $g && abs($g[1] - $want) < 0.5; return $rep;
 }
 function apri_watch($db, $force = false) {
-  $last = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (!$force && time() - $last < 40) { return ['skip' => 1, 'wait' => 40 - (time() - $last)]; } kv_put($db, '__apriw_t', (string) time());
+  $last = (int) ((kv_get($db, '__apriw_t') ?: ['v' => '0'])['v']); if (!$force && time() - $last < 15) { return ['skip' => 1, 'wait' => 15 - (time() - $last)]; } /* 40 → 15 s (Armen 2026-12-17: packing must show on both sites at once) */ kv_put($db, '__apriw_t', (string) time());
   $t = kv_get($db, '__apri_token'); if (!$t) { return ['err' => 'no_token']; }
   $P = json_decode((kv_get($db, '__apriw') ?: ['v' => '{}'])['v'], true) ?: []; $first = empty($P); $out = [];
   try { stock_from_calls($db); } catch (Throwable $e) {}
