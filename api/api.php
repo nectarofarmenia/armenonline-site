@@ -54,6 +54,12 @@ if (!kv_get($db, '__mig_rstinv2')) { $D0 = json_decode((kv_get($db, '__stock_don
 if (!kv_get($db, '__mig_pel24')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
   if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   kv_put($db, '__mig_pel24', '1'); }
+// Prices (Armen 2026-12-17): blinchik retail pack $30 / piece $3, wholesale pack $25 / piece $2.50; gata retail pack $20, wholesale pack $16.
+if (!kv_get($db, '__mig_pr1217')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null; $chg = false;
+  if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { $id = $pp['id'] ?? ''; if ($id !== 'blinchik' && $id !== 'gata') { continue; } $r = (isset($pp['pr']) && is_array($pp['pr'])) ? array_values($pp['pr']) : []; for ($ri = 0; $ri < 4; $ri++) { if (!isset($r[$ri])) { $r[$ri] = 0; } }
+      if ($id === 'blinchik') { $r[0] = 30; $r[1] = 3; $r[2] = 25; $r[3] = 2.5; } else { $r[0] = 20; $r[2] = 16; } $pp['pr'] = array_slice($r, 0, 4); $chg = true; } unset($pp);
+    if ($chg) { $cv['prB1217'] = 1; try { $db->prepare('INSERT INTO nofa_backup (k, v, t) VALUES (?, ?, ?)')->execute(['noa-cost-v2', $cr['v'], now_ms()]); } catch (Throwable $e) {} kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); } }
+  kv_put($db, '__mig_pr1217', $chg ? 'set' : 'skip'); }
 if (!kv_get($db, '__mig_pel3')) { $cr = kv_get($db, 'noa-cost-v2'); $cv = $cr ? (json_decode($cr['v'], true) ?: null) : null;
   if (is_array($cv) && isset($cv['prod']) && is_array($cv['prod'])) { foreach ($cv['prod'] as &$pp) { if (($pp['id'] ?? '') === 'pelmeni') { if (!isset($pp['pr']) || !is_array($pp['pr'])) { $pp['pr'] = [0, 0, 0, 0]; } $pp['pr'][0] = 32; $pp['pr'][2] = 24; } } unset($pp); $cv['prPel2'] = 1; $cv['prPel3'] = 1; kv_put($db, 'noa-cost-v2', json_encode($cv, JSON_UNESCAPED_UNICODE)); }
   kv_put($db, '__mig_pel3', '1'); }
