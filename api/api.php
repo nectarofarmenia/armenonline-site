@@ -787,6 +787,10 @@ function notify_tick($db) {
   return ['n' => $sent];
 }
 function sms_one($c, $to, $text, &$err) {
+  /* Every customer text names the sender and carries opt-out words (Telnyx support 2026-12-17, issue #1050695: texts without
+     «STOP» are the top cause of carrier spam filtering that still reports «delivered»; skill website-sms-deliverability) */
+  $text = trim((string) $text); if (!preg_match('/^nectar of armenia/i', $text)) { $text = 'Nectar of Armenia: ' . $text; }
+  if (!preg_match('/\bSTOP\b/', $text)) { $text .= ' Reply STOP to opt out.'; }
   if (($c['provider'] ?? '') === 'twilio') { $url = (getenv('NOFA_SMS_URL') ?: 'https://api.twilio.com/2010-04-01/Accounts/') . rawurlencode($c['sid']) . '/Messages.json'; $hdr = ['Authorization: Basic ' . base64_encode($c['sid'] . ':' . $c['key']), 'Content-Type: application/x-www-form-urlencoded']; $payload = http_build_query(['To' => $to, 'From' => $c['from'], 'Body' => $text]); }
   else { $url = getenv('NOFA_SMS_URL') ?: 'https://api.telnyx.com/v2/messages'; $hdr = ['Authorization: Bearer ' . $c['key'], 'Content-Type: application/json']; $payload = json_encode(['from' => $c['from'], 'to' => $to, 'text' => $text], JSON_UNESCAPED_UNICODE); }
   $code = 0; $r = false;
