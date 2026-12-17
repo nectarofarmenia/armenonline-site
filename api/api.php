@@ -403,6 +403,11 @@ function apri_watch($db, $force = false) {
   if (!kv_get($db, '__mig_khk800')) { try { $kr = khk_set800($db, $t['v']); kv_put($db, '__mig_khk800', json_encode($kr + ['at' => gmdate('c')], JSON_UNESCAPED_UNICODE)); if (!empty($kr['ok'])) { push_admin_safe($db, '✅ Խինկալի · պահեստը ուղղվեց', 'Չփաթեթավորված խինկալի՝ 800 հատ (Chef Apri-ում և կայքում)։'); } } catch (Throwable $e) { kv_put($db, '__mig_khk800', json_encode(['err' => $e->getMessage()])); } }
   // One-time (Armen 2026-12-17 14:59: «Հավի կոտլետի հատիկով 180 հատը սխալ է եղել, հեռացրու պահեստից»): take the 180 wrong loose chicken-cutlet
   // pieces out of Chef Apri's count (same correction as ✎, via nofa_stock_out); only if at least 180 are there. Report in kv __mig_chcut180.
+  // Undo of __mig_chcut180 (Armen 2026-12-17 15:02: the 180 were BEEF cutlets entered as chicken; the work entry is switched to beef in Chef Apri,
+  // which itself takes the 180 off chicken and adds them to beef — so the −180 correction must go back, once, only if it was applied).
+  if (!kv_get($db, '__mig_chcut180b')) { $m1 = json_decode((kv_get($db, '__mig_chcut180') ?: ['v' => '{}'])['v'], true) ?: []; $rep = ['at' => gmdate('c')];
+    if (!empty($m1['ok']) && !empty($m1['id'])) { $c1 = 0; apri_rpc('nofa_stock_out', ['p_token' => $t['v'], 'p_ref' => 'fix:chcut180-undo', 'p_items' => [['id' => $m1['id'], 'pcs' => -180]]], $c1); $rep['code'] = $c1; $rep['ok'] = $c1 < 400; } else { $rep['skip'] = 'not applied'; }
+    if (($rep['code'] ?? 0) < 500) { kv_put($db, '__mig_chcut180b', json_encode($rep)); } }
   if (!kv_get($db, '__mig_chcut180')) { $rep = ['at' => gmdate('c')]; try { $c0 = 0; $j0 = json_decode((string) apri_rpc('nofa_stock', ['p_token' => $t['v']], $c0), true); $cid = ''; $cun = null;
       foreach ((array) ($j0['products'] ?? []) as $pr) { if (apri_idx($pr['name'] ?? '') === 9) { $cid = (string) ($pr['id'] ?? ''); $cun = (float) ($pr['un'] ?? 0); break; } }
       $rep['id'] = $cid; $rep['before_un'] = $cun;
