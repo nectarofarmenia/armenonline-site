@@ -401,6 +401,15 @@ function apri_watch($db, $force = false) {
   try { stock_pend_flush($db); } catch (Throwable $e) {}
   try { stock_ppend_flush($db); } catch (Throwable $e) {}
   if (!kv_get($db, '__mig_khk800')) { try { $kr = khk_set800($db, $t['v']); kv_put($db, '__mig_khk800', json_encode($kr + ['at' => gmdate('c')], JSON_UNESCAPED_UNICODE)); if (!empty($kr['ok'])) { push_admin_safe($db, '✅ Խինկալի · պահեստը ուղղվեց', 'Չփաթեթավորված խինկալի՝ 800 հատ (Chef Apri-ում և կայքում)։'); } } catch (Throwable $e) { kv_put($db, '__mig_khk800', json_encode(['err' => $e->getMessage()])); } }
+  // One-time (Armen 2026-12-17 14:59: «Հավի կոտլետի հատիկով 180 հատը սխալ է եղել, հեռացրու պահեստից»): take the 180 wrong loose chicken-cutlet
+  // pieces out of Chef Apri's count (same correction as ✎, via nofa_stock_out); only if at least 180 are there. Report in kv __mig_chcut180.
+  if (!kv_get($db, '__mig_chcut180')) { $rep = ['at' => gmdate('c')]; try { $c0 = 0; $j0 = json_decode((string) apri_rpc('nofa_stock', ['p_token' => $t['v']], $c0), true); $cid = ''; $cun = null;
+      foreach ((array) ($j0['products'] ?? []) as $pr) { if (apri_idx($pr['name'] ?? '') === 9) { $cid = (string) ($pr['id'] ?? ''); $cun = (float) ($pr['un'] ?? 0); break; } }
+      $rep['id'] = $cid; $rep['before_un'] = $cun;
+      if ($cid !== '' && $cun !== null && $cun >= 180) { $c1 = 0; $r1 = json_decode((string) apri_rpc('nofa_stock_out', ['p_token' => $t['v'], 'p_ref' => 'fix:chcut180', 'p_items' => [['id' => $cid, 'pcs' => 180]]], $c1), true); $rep['code'] = $c1; $rep['ok'] = $c1 < 400;
+        if ($rep['ok']) { push_admin_safe($db, '✅ Հավի կոտլետ · պահեստը ուղղվեց', 'Չփաթեթավորված 180 հատը հանվեց (Chef Apri-ում և կայքում)։'); } }
+      else { $rep['skip'] = 'un<180'; }
+    } catch (Throwable $e) { $rep['err'] = $e->getMessage(); } if (empty($rep['err']) && ($rep['code'] ?? 0) < 500) { kv_put($db, '__mig_chcut180', json_encode($rep, JSON_UNESCAPED_UNICODE)); } }
   $code = 0; $r = apri_rpc('nofa_stock', ['p_token' => $t['v']], $code); $sk = json_decode((string) $r, true);
   if (is_array($sk) && isset($sk['products'])) { $mk = []; $pkd = []; $un = []; $nmm = [];
     foreach ((array) $sk['products'] as $pr) { $id = (string) ($pr['id'] ?? ''); if ($id === '') { continue; } $nm = (string) ($pr['name'] ?? $id); $m = (float) ($pr['made'] ?? 0); $pp = (float) ($pr['packedPcs'] ?? 0); $u = (float) ($pr['un'] ?? 0);
