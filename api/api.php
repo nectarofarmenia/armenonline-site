@@ -852,8 +852,8 @@ function mail_tpl($title, $inner, $lang = '') {
   $say = $hy ? 'Շնորհակալություն, որ ընտրում եք մեզ։ Ամեն ինչ պատրաստում ենք սիրով՝ հայկական ավանդական բաղադրատոմսերով։' : 'Thank you for choosing us. Everything is made with love, from traditional Armenian recipes.';
   $sig = $hy ? '— Շեֆ Ապրի' : '— Chef Apri';
   $f = 'font-family:Georgia,\'Times New Roman\',serif'; $g = 'font-family:Arial,Helvetica,sans-serif';
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . $title . '</title></head>'
-  . '<body style="margin:0;padding:0;background:#F3EEE2;' . $g . ';color:#23342C;-webkit-text-size-adjust:100%">'
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>u + .body .gm-s{background:#000;mix-blend-mode:screen}u + .body .gm-d{background:#000;mix-blend-mode:difference}</style><title>' . $title . '</title></head>'
+  . '<body class="body" style="margin:0;padding:0;background:#F3EEE2;' . $g . ';color:#23342C;-webkit-text-size-adjust:100%"><u></u>'
   . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3EEE2"><tr><td align="center" style="padding:24px 10px">'
   . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#FFFDF7;border-radius:22px;overflow:hidden;border:1px solid #E6DCC4">'
   // header banner: logo, areva, khinkali
@@ -869,13 +869,13 @@ function mail_tpl($title, $inner, $lang = '') {
   . '<td valign="middle" style="padding:16px 18px 16px 12px;font-size:14.5px;line-height:1.55;color:#4A3B17"><span style="' . $f . ';font-style:italic">“' . $say . '”</span><br><b style="display:inline-block;margin-top:6px;color:#B07A1A;font-size:13.5px">' . $sig . '</b></td>'
   . '</tr></table></td></tr>'
   // footer
-  . '<tr><td align="center" style="background:#1D5545;padding:24px 22px 26px;color:#CFE0D8;font-size:13px;line-height:1.7">'
+  . '<tr><td align="center" bgcolor="#1D5545" background="' . $u . '/img/email/g.png" style="background:#1D5545 url(' . $u . '/img/email/g.png) repeat;background-image:url(' . $u . '/img/email/g.png);padding:0;color:#CFE0D8;font-size:13px;line-height:1.7"><div class="gm-s"><div class="gm-d" style="padding:24px 22px 26px">'
   . '<img src="' . $u . '/img/email/arev.png" width="34" height="34" alt="" style="display:block;margin:0 auto 8px;border:0;opacity:.9">'
   . '<div style="' . $f . ';font-size:17px;color:#F6E3B4;font-weight:600">Nectar of Armenia Inc</div>'
   . '<div>6222 San Fernando Rd, Glendale, CA 91201</div>'
   . '<div><a href="tel:+15155885555" style="color:#F6C35A;text-decoration:none;font-weight:bold">+1 (515) 588-5555</a> · <a href="mailto:info@nectarofarmenia.com" style="color:#F6C35A;text-decoration:none">info@nectarofarmenia.com</a></div>'
   . '<div style="margin-top:12px"><a href="' . $u . '" style="color:#FFFFFF;text-decoration:none;font-weight:bold">' . ($hy ? 'Կայք' : 'Website') . '</a> &nbsp;·&nbsp; <a href="https://www.instagram.com/nectar_of_armenia/" style="color:#FFFFFF;text-decoration:none">Instagram</a> &nbsp;·&nbsp; <a href="https://www.facebook.com/profile.php?id=61574622277482" style="color:#FFFFFF;text-decoration:none">Facebook</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/channel/UCgOrvhFCGnhkaffhzbVLzkg" style="color:#FFFFFF;text-decoration:none">YouTube</a></div>'
-  . '</td></tr></table>'
+  . '</div></div></td></tr></table>'
   . '<div style="max-width:600px;padding:14px 10px 0;color:#8A8F86;font-size:11.5px;line-height:1.5">' . ($hy ? 'Այս նամակն ուղարկվել է Nectar of Armenia-ի կայքից։' : 'This email was sent by the Nectar of Armenia website.') . '</div>'
   . '</td></tr></table></body></html>';
 }
