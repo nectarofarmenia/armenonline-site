@@ -1519,7 +1519,7 @@ switch ($a) {
   case 'pay_create': // customer: Stripe Checkout for a retail web order; amounts computed here, not trusted from the browser
     $sk = stripe_sk($db); if ($sk === '') { out(['ok' => false, 'err' => 'off']); }
     $b = body(); $no = preg_replace('/[^A-Za-z0-9-]/', '', (string) ($b['no'] ?? '')); if ($no === '') { out(['ok' => false, 'err' => 'no']); }
-    $P = [22.00, 19.95, 15.95, 60.00, 25.00, 32.00, 35.00, 35.00, 21.00, 15.00, 18.00]; $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut'];
+    $P = [20.00, 19.95, 15.95, 60.00, 25.00, 32.00, 30.00, 35.00, 21.00, 15.00, 18.00]; $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut'];
     $N = ['Gata', 'Khash', 'Khash Broth', 'Khash Set', 'Khinkali', 'Pelmeni', 'Blinchik', 'Mijukov Kufta', 'Chicken Kiev', 'Chicken Cutlets', 'Beef Cutlets'];
     $cr = kv_get($db, 'noa-cost-v2'); if ($cr) { $cv = json_decode($cr['v'], true) ?: []; foreach (($cv['prod'] ?? []) as $pd) { $k = array_search((string) ($pd['id'] ?? ''), $ids, true); $v = (float) (($pd['pr'] ?? [])[0] ?? 0); if ($k !== false && $v > 0) { $P[$k] = round($v, 2); } } }
     $lines = []; $mlines = []; $sub = 0; $form = ['mode' => 'payment', 'client_reference_id' => $no, 'metadata[order]' => $no, 'payment_intent_data[metadata][order]' => $no, 'payment_intent_data[statement_descriptor_suffix]' => substr($no, -10)];
@@ -1664,7 +1664,7 @@ switch ($a) {
     $em = strtolower(trim((string) $b['em'])); $rec = $me[1];
     $nos = []; foreach ((array) ($b['nos'] ?? []) as $n0) { $n0 = preg_replace('/[^A-Za-z0-9-]/', '', (string) $n0); if ($n0 !== '' && count($nos) < 10) { $nos[] = $n0; } } if (!$nos) { out(['ok' => false, 'err' => 'no']); }
     $ids = ['gata', 'khash', 'khbroth', 'khset', 'khinkali', 'pelmeni', 'blinchik', 'kufta', 'kiev', 'chcut', 'beefcut']; $N = ['Gata', 'Khash', 'Khash Broth', 'Khash Set', 'Khinkali', 'Pelmeni', 'Blinchik', 'Mijukov Kufta', 'Chicken Kiev', 'Chicken Cutlets', 'Beef Cutlets'];
-    $IDX = [0, 4, 5, 6, 7, 8, 9, 10]; $WP0 = [18.00, 22.00, 22.00, 32.00, 33.00, 18.00, 13.20, 15.00]; $WH0 = [1.50, 2.00, 0, 3.00, 3.15, 2.75, 1.90, 2.10]; $PK = []; $PC = [];
+    $IDX = [0, 4, 5, 6, 7, 8, 9, 10]; $WP0 = [16.00, 22.00, 24.00, 25.00, 33.00, 18.00, 13.20, 15.00]; $WH0 = [1.50, 2.00, 0, 2.50, 3.15, 2.75, 1.90, 2.10]; $PK = []; $PC = [];
     foreach ($IDX as $k => $pi) { $PK[$pi] = $WP0[$k]; $PC[$pi] = $WH0[$k]; }
     $cv = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; foreach (($cv['prod'] ?? []) as $pd) { $k = array_search((string) ($pd['id'] ?? ''), $ids, true); if ($k === false || !in_array($k, $IDX, true)) { continue; } $r = (array) ($pd['pr'] ?? []); if ((float) ($r[2] ?? 0) > 0) { $PK[$k] = (float) $r[2]; } $PC[$k] = (float) ($r[3] ?? 0) > 0 ? (float) $r[3] : 0; }
     $pcs = ($b['pack'] ?? '') === 'pcs'; $days = max(1, min(10, (int) ($b['days'] ?? count($nos)))); $sub = 0; $lines = [];

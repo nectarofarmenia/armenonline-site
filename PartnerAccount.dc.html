@@ -1277,7 +1277,7 @@ var extVals = { extOn: (tab >= 20 && tab <= 22) || tab === 29, extSrc: ((tab >= 
 var IDX = [0, 4, 5, 6, 7, 8, 9, 10];
 var WPID = ["gata", "khinkali", "pelmeni", "blinchik", "kufta", "kiev", "chcut", "beefcut"];
 var WPL = (function () {
-  var fix = function (o, fresh) { if (!o || fresh) { return o; } if (o.gata) { o.gata = [o.gata[0], 1.5, false]; } if (o.pelmeni) { o.pelmeni = [22, 0, true]; } return o; };
+  var fix = function (o, fresh) { if (!o || fresh) { return o; } if (o.gata) { o.gata = [o.gata[0], 1.5, false]; } if (o.pelmeni) { o.pelmeni = [24, 0, true]; } return o; };
   try {
     var cv = JSON.parse(window.localStorage.getItem("noa-cost-v2") || "null");
     if (cv && Array.isArray(cv.prod) && cv.prod.length && cv.prNov10) { var o = {}; cv.prod.forEach(function (p) { var r = p.pr || []; o[p.id] = [r[2], r[3], !!p.noBulk]; }); return o; }
@@ -1286,7 +1286,7 @@ var WPL = (function () {
     if (cv && Array.isArray(cv.prod) && cv.prod.length) { var o3 = {}; cv.prod.forEach(function (p) { var r = p.pr || []; o3[p.id] = [r[2], r[3], !!p.noBulk]; }); return fix(o3, false); }
     var m = JSON.parse(window.localStorage.getItem("noa-prices") || "null"); if (m) { var o2 = {}; Object.keys(m).forEach(function (k) { o2[k] = [m[k][2], m[k][3]]; }); return fix(o2, false); }
     return null; } catch (e) { return null; } })();
-var WP0 = [18.00, 22.00, 22.00, 32.00, 33.00, 18.00, 13.20, 15.00], WH0 = [1.50, 2.00, 0, 3.00, 3.15, 2.75, 1.90, 2.10], NB0 = [false, false, true, false, false, false, false, false];
+var WP0 = [16.00, 22.00, 24.00, 25.00, 33.00, 18.00, 13.20, 15.00], WH0 = [1.50, 2.00, 0, 2.50, 3.15, 2.75, 1.90, 2.10], NB0 = [false, false, true, false, false, false, false, false];
 var NB = WPID.map(function (id, k) { return WPL && WPL[id] && WPL[id].length > 2 ? !!WPL[id][2] : NB0[k]; });
 var WP = WPID.map(function (id, k) { var v = WPL && WPL[id] && +WPL[id][0]; return v > 0 ? v : (WPL && WPL[id] ? 0 : WP0[k]); }); /* a real price list with 0 = not sold packaged yet: never fall back to demo prices */
 var WH = WPID.map(function (id, k) { var v = WPL && WPL[id] && +WPL[id][1]; return v > 0 ? v : (WPL && WPL[id] ? 0 : WH0[k]); });
