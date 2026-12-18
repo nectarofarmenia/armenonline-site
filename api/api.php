@@ -91,6 +91,13 @@ function pn_who($db, $em) {
   return $em;
 }
 function pn_items($its, $pk) { $N = pn_names(); $o = []; $tot = 0; foreach ((array) $its as $it) { $pi = (int) ($it[0] ?? -1); $q = (int) ($it[1] ?? 0); if ($q < 1) { continue; } $tot += $q; if (count($o) < 4) { $o[] = ($N[$pi] ?? ('#' . $pi)) . ' ' . $q; } } return [$o ? implode(', ', $o) . (count((array) $its) > 4 ? '…' : '') : '', $tot . ($pk === 'pcs' ? ' հատ' : ' տուփ')]; }
+// Armen 2026-12-18: «a new order came, no notice in admin, the email is not in Gmail» → every new order is also e-mailed to the owner's Gmail
+// (the shop mailbox orders@ is not read on his phone). Sent once per order (the callers already fire once).
+function owner_order_mail($db, $title, $body) {
+  try { $m = mail_cfg($db); if (empty($m['user'])) { return; } $to = array_unique(array_filter(['nectarofarmenia@gmail.com', (string) ($m['notify'] ?? '')], function ($x) { return filter_var($x, FILTER_VALIDATE_EMAIL); }));
+    $html = mail_tpl('🛒 ' . $title, '<p style="margin:0 0 14px;font-size:16px">' . mail_esc($body) . '</p><p style="margin:0"><a href="https://nectarofarmenia.com/Admin.dc.html" style="display:inline-block;padding:12px 18px;border-radius:999px;background:#1D5545;color:#fff;text-decoration:none;font-weight:bold">Բացել ադմինը</a></p>');
+    foreach ($to as $r) { smtp_send($m, $r, '🛒 ' . $title . ' — ' . mb_substr($body, 0, 90), $html); } } catch (Throwable $e) {}
+}
 // wholesale orders: notice for a new order, a cancel, a payment step; old orders are recorded silently
 function pn_wso($db, $em, $v) {
   $L = is_string($v) ? json_decode($v, true) : $v; if (!is_array($L)) { return 0; } $who = pn_who($db, $em); $n = 0;
@@ -101,7 +108,7 @@ function pn_wso($db, $em, $v) {
     $d = strtotime((string) ($o['at'] ?? ($o['date'] ?? ''))) ?: 0; if ($was === null && ($d < time() - 3 * 86400 || !empty($o['imported']))) { continue; }
     [$lst, $cnt] = pn_items($o['items'] ?? [], (string) ($o['pack'] ?? '')); $amt = (float) ($o['amt'] ?? 0); $A = $amt > 0 ? ' · $' . number_format($amt, 2) : '';
     $day = (string) ($o['reqDate'] ?? ''); $day = $day !== '' ? ' · առաքում ' . date('m/d', strtotime($day) ?: time()) : '';
-    if ($was === null) { push_admin($db, '🏪 ' . $who, 'Նոր պատվեր ' . $no . $A . ' · ' . $cnt . ($lst !== '' ? ' — ' . $lst : '') . $day, 'Admin.dc.html#ws'); $n++; }
+    if ($was === null) { push_admin($db, '🏪 ' . $who, 'Նոր պատվեր ' . $no . $A . ' · ' . $cnt . ($lst !== '' ? ' — ' . $lst : '') . $day, 'Admin.dc.html#ws'); owner_order_mail($db, 'Նոր մեծածախ պատվեր · ' . $who, $no . $A . ' · ' . $cnt . ($lst !== '' ? ' — ' . $lst : '') . $day); $n++; }
     elseif ((int) ($o['st'] ?? 0) === 2 && strpos((string) $was, '2|') !== 0) { push_admin($db, '❌ ' . $who, 'Չեղարկեց պատվերը ' . $no . $A, 'Admin.dc.html#ws'); $n++; }
     elseif (!empty($o['payProc']) && empty($o['zelleAt']) && (explode('|', (string) $was)[2] ?? '0') !== '1') { /* Zelle has its own ⚡ notice from zelle_sent */ push_admin($db, '⏳ ' . $who, 'Վճարումը մշակվում է (ACH) · ' . $no . $A, 'Admin.dc.html#ws'); $n++; }
   }
@@ -112,7 +119,7 @@ function pn_retail($db, $em, $v) {
   $L = is_string($v) ? json_decode($v, true) : $v; if (!is_array($L)) { return 0; } $n = 0;
   foreach (array_slice($L, -10) as $o) { if (!is_array($o) || empty($o['no'])) { continue; } $k = '__pnr|' . preg_replace('/[^A-Za-z0-9-]/', '', (string) $o['no']); if (kv_get($db, $k)) { continue; } kv_put($db, $k, '1');
     $c = 0; $nm = []; foreach ((array) ($o['items'] ?? []) as $it) { $q = (int) (is_array($it) ? ($it['qty'] ?? ($it['q'] ?? ($it[1] ?? 1))) : 1); $c += max(1, $q); $t0 = is_array($it) ? (string) ($it['name'] ?? ($it['n'] ?? '')) : ''; if ($t0 !== '' && count($nm) < 3) { $nm[] = $t0 . ' ' . max(1, $q); } }
-    push_admin($db, '🛒 ' . ($em !== '' ? pn_who($db, $em) : 'Նոր հաճախորդ'), 'Նոր պատվեր ' . $o['no'] . ' · ' . (string) ($o['total'] ?? '') . ' · ' . $c . ' ապրանք' . ($nm ? ' — ' . implode(', ', $nm) : '') . (!empty($o['day']) ? ' · ' . date('m/d', strtotime((string) $o['day']) ?: time()) : ''), 'Admin.dc.html'); $n++; }
+    push_admin($db, '🛒 ' . ($em !== '' ? pn_who($db, $em) : 'Նոր հաճախորդ'), 'Նոր պատվեր ' . $o['no'] . ' · ' . (string) ($o['total'] ?? '') . ' · ' . $c . ' ապրանք' . ($nm ? ' — ' . implode(', ', $nm) : '') . (!empty($o['day']) ? ' · ' . date('m/d', strtotime((string) $o['day']) ?: time()) : ''), 'Admin.dc.html'); owner_order_mail($db, 'Նոր պատվեր · ' . ($em !== '' ? pn_who($db, $em) : 'Նոր հաճախորդ'), (string) $o['no'] . ' · ' . (string) ($o['total'] ?? '') . ' · ' . $c . ' ապրանք' . ($nm ? ' — ' . implode(', ', $nm) : '')); $n++; }
   return $n;
 }
 // Chef Apri: production approved, packed boxes, finished deliveries (read here with the server's own token, so a ping can't inject data)
