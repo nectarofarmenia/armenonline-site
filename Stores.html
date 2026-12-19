@@ -80,7 +80,7 @@ h1{font-family:'Noto Serif Armenian',Georgia,serif;font-weight:600;color:#1D5545
 (function(){
 var STG=[["lead","Պոտենցիալ"],["contact","Կապ ենք հաստատել"],["talks","Բանակցություններ"],["trial","Փորձնական պատվեր"],["client","Ապրանք ենք տալիս"],["paused","Դադար"],["no","Հրաժարվել է"]];
 var SL={};STG.forEach(function(x){SL[x[0]]=x[1];});
-var SC={lead:"#8A968F",contact:"#2E6FC4",talks:"#D98A00",trial:"#7C3FC0",client:"#1E8A4F",paused:"#6B6B6B",no:"#C0392B"},OPEN={};
+var SC={lead:"#D93A2F",contact:"#2E6FC4",talks:"#D98A00",trial:"#7C3FC0",client:"#1E8A4F",paused:"#6B6B6B",no:"#3D3D3D"},OPEN={};
 function cityOf(x){var d=x.r?x.r.data:{};if(d.city)return String(d.city).trim();var ad=String(d.addr||(x.cl&&x.cl.addr)||""),g=GEO[ad];if(g&&g.city)return g.city;
   var p=ad.split(",").map(function(t){return t.trim().replace(/\s*\b(CA|California)\b.*$/i,"").trim();}).filter(function(t,i){return i>0&&t&&!/\d/.test(t)&&!/^(unit|suite|ste|apt|#)/i.test(t);});return p.length?p[p.length-1]:"";}
 function addrOf(x){var d=x.r?x.r.data:{};return d.addr||(x.cl&&x.cl.addr)||"";}
@@ -195,6 +195,7 @@ function row(x){var d=x.r?x.r.data:{},c=x.c,cl=x.cl,id=x.r?x.r.id:"acct:"+c.acct
    +'<label>Հեռախոս<input data-k="tel" maxlength="30" inputmode="tel" value="'+esc(c.tel)+'"></label>'
    +'<label class="'+(late?'late':'')+'">Հաջորդ քայլի օր<input data-k="nextAt" type="date" value="'+esc(c.nextAt)+'"></label>'
    +'<label class="w">Հաջորդ քայլ<input data-k="next" maxlength="140" value="'+esc(c.next)+'" placeholder="Օր.՝ տանել նմուշներ, զանգել մենեջերին"></label>'
+   +'<label class="w">Հասցե (քարտեզի համար)<input data-addr maxlength="140" value="'+esc(addr)+'" placeholder="Փողոց, համար, քաղաք, CA ZIP"></label>'
    +'<label class="w">Նշում<textarea data-k="note" maxlength="500">'+esc(c.note)+'</textarea></label>'
    +'<span class="saved w" role="status" data-saved></span></div></div></article>';}
 function save(art){var id=art.getAttribute("data-id"),x=null;joined().some(function(y){var yid=y.r?y.r.id:"acct:"+y.c.acct;if(yid===id){x=y;return true;}return false;});if(!x)return;
@@ -210,6 +211,12 @@ function rowOf(art){var id=art.getAttribute("data-id"),x=null;joined().some(func
 function putCrm(x,patch,cb){var c=Object.assign({},(x.r&&x.r.data.crm)||{},patch);if(!c.stage)c.stage=x.c.stage;if(x.cl)c.acct=x.cl.em;
   var rid=x.r?x.r.id:"p"+slug(x.cl.name+"-"+(x.cl.addr||x.cl.em)),data={crm:c};if(!x.r){data.name=x.cl.name;data.addr=x.cl.addr||"";data.city=(String(x.cl.addr).split(",")[1]||"").trim();data.src="admin";}
   return api("apri_pr_put",{id:rid,data:data}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||"save");var r=(ROWS||[]).filter(function(y){return y.id===rid;})[0];if(r){r.data=Object.assign({},r.data,data);}else{ROWS.push({id:rid,data:data});}cb&&cb();});}
+function saveAddr(art,inp){var x=rowOf(art);if(!x)return;var a=inp.value.trim().slice(0,140),msg=art.querySelector("[data-saved]");if(a===addrOf(x))return;
+  var p=a.split(",").map(function(t){return t.trim();}),city=(p.length>2?p[p.length-2]:(p[1]||"")).replace(/\s*\b(CA|California)\b.*$/i,"").trim();
+  var rid=x.r?x.r.id:"p"+slug(x.cl.name+"-"+x.cl.em),data={addr:a,city:city};
+  if(!x.r){data.name=x.cl.name;data.src="admin";data.status="";data.note="";data.crm=Object.assign({},x.c,{acct:x.cl.em});}
+  msg.textContent="Պահվում է…";api("apri_pr_put",{id:rid,data:data}).then(function(j){if(!j||!j.ok)throw 0;var r=(ROWS||[]).filter(function(y){return y.id===rid;})[0];if(r){r.data=Object.assign({},r.data,data);}else{ROWS.push({id:rid,data:data});}
+    msg.textContent="Հասցեն պահված է";delete TRIED[a];FIT="";draw();}).catch(function(){msg.textContent="⚠ Չպահվեց";});}
 function giveSample(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("[data-smpmsg]"),items=[];
   SP.forEach(function(p){var q=Math.round(+(art.querySelector('[data-sq="'+p[0]+'"]').value)||0);if(q<=0)return;var u=art.querySelector('[data-su="'+p[0]+'"]').value;items.push(u==="pcs"?[p[0],0,q]:[p[0],q,0]);});
   if(!items.length){msg.textContent="Գրեք գոնե մեկ ապրանքի քանակը";return;}
@@ -231,6 +238,7 @@ function bind(){document.querySelectorAll("#pipe [data-st]").forEach(function(b)
       el.addEventListener(ev,function(){clearTimeout(SAVE[art.dataset.id]);SAVE[art.dataset.id]=setTimeout(function(){save(art);},ev==="change"?0:900);});});
     var so=art.querySelector("[data-smpopen]"),sf=art.querySelector(".smpF");if(so&&sf){so.onclick=function(){sf.hidden=!sf.hidden;if(!sf.hidden)sf.querySelector("input").focus();};
       art.querySelector("[data-smpx]").onclick=function(){sf.hidden=true;};art.querySelector("[data-smpsave]").onclick=function(){giveSample(art);};}
+    var ai=art.querySelector("[data-addr]");if(ai)ai.addEventListener("change",function(){saveAddr(art,ai);});
     art.querySelectorAll("[data-smpback]").forEach(function(b){b.onclick=function(){backSample(art,b.getAttribute("data-smpback"),b);};});
     art.querySelector("[data-star]").onclick=function(){var b=this,v=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(v));b.textContent=v?"⭐":"☆";save(art);};});}
 document.getElementById("q").addEventListener("input",function(e){F.q=e.target.value;draw();});
