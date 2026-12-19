@@ -30,7 +30,9 @@
   var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
   /* fresh data from the server (the admin session may read this customer's data), so the page shows what the customer sees now */
   try { var xq = new XMLHttpRequest(); xq.open("POST", "api/api.php?a=my", false); xq.setRequestHeader("Content-Type", "application/json"); xq.send(JSON.stringify({ em: em, tok: "", viewas: 1 }));
-    var jr = JSON.parse(xq.responseText || "{}"); if (jr && jr.ok && jr.keys) { for (var kk in jr.keys) { if (Object.prototype.hasOwnProperty.call(jr.keys, kk)) { if (man) { s.call(LSo, kk, String(jr.keys[kk])); } else { ov[kk] = String(jr.keys[kk]); } } } } } catch (e) {}
+    var jr = JSON.parse(xq.responseText || "{}"); if (jr && jr.ok && jr.keys) { for (var kk in jr.keys) { if (Object.prototype.hasOwnProperty.call(jr.keys, kk)) { if (man) { s.call(LSo, kk, String(jr.keys[kk])); } else { ov[kk] = String(jr.keys[kk]); } } } }
+    /* manage mode: this store\u2019s invoices from the server go into the admin\u2019s full list (replaced by id), so «My invoices» shows them (2026-12-18) */
+    if (man && jr && jr.ok && Array.isArray(jr.inv) && jr.inv.length) { var IV = {}; try { IV = JSON.parse(g.call(LSo, "noa-inv2") || "{}") || {}; } catch (e) { IV = {}; } if (!Array.isArray(IV.list)) { IV.list = []; } jr.inv.forEach(function (v) { if (!v || !v.id) { return; } var ix = -1; IV.list.forEach(function (x, i) { if (x && x.id === v.id) { ix = i; } }); if (ix >= 0) { IV.list[ix] = v; } else { IV.list.push(v); } }); s.call(LSo, "noa-inv2", JSON.stringify(IV)); } } catch (e) {}
   var fake = function (o) { return Promise.resolve(new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } })); };
   var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u);
     if (man && a === "submit") { try { JSON.parse(o.body).items.forEach(function (it) { if (it && OWN(String(it.k || ""))) { mark(String(it.k)); } }); } catch (e) {} return fake({ ok: true, n: 1, viewas: 1 }); }
