@@ -25,6 +25,7 @@
       var self = this; this._pop = ""; this._tip = "";
       this._a = new mk.Annotation(C(ll), function () { return d; }, {
         anchorOffset: new DOMPoint(0, r), size: { width: 2 * r, height: 2 * r },
+        displayPriority: o.icon ? 1000 : 500,
         calloutEnabled: true,
         callout: { calloutElementForAnnotation: function () { var c = document.createElement("div"); c.className = "mk-pop"; c.innerHTML = self._pop || self._tip; return c; } }
       });

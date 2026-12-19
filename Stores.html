@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hy"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js?v=6" defer></script>
+<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js?v=7" defer></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#F7F3EA;font:14.5px/1.45 Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#1E2A24}
 .wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}
@@ -103,7 +103,7 @@ function mapInit(){if(MAP)return true;if(MKW)return false;if(!LL){if(typeof L===
   LAY=LL.layerGroup().addTo(MAP);el.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-goto]");if(b)openRow(b.getAttribute("data-goto"));});
   document.getElementById("leg").innerHTML=STG.map(function(s){return s[0]==="client"?'<span><b class="lshop">'+SHOP+'</b>'+esc(s[1])+'</span>':'<span><i style="background:'+SC[s[0]]+'"></i>'+esc(s[1])+'</span>';}).join("");return true;}
 function openRow(id){OPEN[id]=1;draw();var a=document.querySelector('.st[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');if(a){a.scrollIntoView({block:"center",behavior:"smooth"});var n=a.querySelector(".nm");if(n)n.focus({preventScroll:true});}}
-function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return addrOf(x);}),key=F.st+"|"+F.city+"|"+F.pri+"|"+F.q,gst=document.getElementById("gst");
+function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return addrOf(x);}).sort(function(a,b){return (a.c.stage==="client"?1:0)-(b.c.stage==="client"?1:0);}),key=F.st+"|"+F.city+"|"+F.pri+"|"+F.q,gst=document.getElementById("gst");
   var miss=todo.filter(function(x){return GEO[addrOf(x)]===undefined;});
   if(miss.length&&!GEOBUSY){GEOBUSY=1;gst.textContent="Հասցեները որոնվում են…";geoBatch(miss.map(addrOf),function(){GEOBUSY=0;if(NEWG){NEWG=0;draw();}});}
   LAY.clearLayers();var pts=[],nf=0;
