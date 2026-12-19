@@ -26,6 +26,7 @@
     var s = "", els = D.querySelectorAll("h1,h2,nav a,button,p"), i;
     for (i = 0; i < els.length && s.length < 2500; i++) { if (els[i].offsetParent !== null && !els[i].closest("#nofa-a11y-panel")) { s += " " + (els[i].textContent || ""); } }
     var hy = (s.match(/[Ա-֏]/g) || []).length, ru = (s.match(/[Ѐ-ӿ]/g) || []).length, la = (s.match(/[A-Za-z]/g) || []).length;
+    if (ru > 40 && ru > hy && ru > la * 0.5) { return "ru"; } /* 2026-12-19: Russian pages with some Armenian left on screen (names, ticker) were marked lang=hy */
     if (hy > 40 && hy > la * 0.5) { return "hy"; }
     if (ru > 40 && ru > la * 0.5) { return "ru"; }
     var st = stored(); if (st === "es" || st === "en") { return st; }
@@ -80,7 +81,11 @@
   /* ---- panel ---- */
   var fab, panel, lastFocus;
   function lbl(el) { if (el.classList.contains("nb-i") || el.classList.contains("hmItem") ) { el.innerHTML = "<span aria-hidden=\"true\">♿</span><span>" + tt().btn + "</span>"; } else { el.textContent = "♿ " + tt().btn; } }
+  /* 2026-12-19: the small footer links (Terms · Privacy · Returns · Wholesale terms) on the cart, checkout, account, store and wholesale pages were English in every language */
+  var FK = { en: { terms: "Terms", privacy: "Privacy", returns: "Returns", wholesale: "Wholesale terms" }, hy: { terms: "Պայմաններ", privacy: "Գաղտնիություն", returns: "Վերադարձ", wholesale: "Մեծածախի պայմաններ" }, ru: { terms: "Условия", privacy: "Конфиденциальность", returns: "Возврат", wholesale: "Оптовые условия" }, es: { terms: "Términos", privacy: "Privacidad", returns: "Devoluciones", wholesale: "Condiciones mayoristas" } };
+  function legalLinks() { if (!FK || !D.body) { return; } var a = D.querySelectorAll('footer a[href^="Legal.html#"]'); for (var i = 0; i < a.length; i++) { var e = a[i]; if (e.children.length || /nofa-a11y/.test(e.className)) { continue; } var k = (e.getAttribute("href") || "").split("#")[1] || "", tx = e.textContent.trim(); if (!FK.en[k]) { continue; } if (tx !== FK.en[k] && tx !== FK.hy[k] && tx !== FK.ru[k] && tx !== FK.es[k]) { continue; } var v = (FK[LANG] || FK.en)[k]; if (e.textContent !== v) { e.textContent = v; } } }
   function relabel() {
+    legalLinks();
     if (fab) { fab.setAttribute("aria-label", tt().btn); fab.title = tt().btn; }
     var mi = D.querySelectorAll(".nofa-a11y-mi"); for (var i = 0; i < mi.length; i++) { lbl(mi[i]); }
     var fl = D.querySelectorAll(".nofa-a11y-fl"); for (var j = 0; j < fl.length; j++) { fl[j].textContent = tt().stmt; }
@@ -131,6 +136,7 @@
     D.body.insertBefore(a, D.body.firstChild);
   }
   function fixes() {
+    legalLinks();
     /* menu item in the ☰ menu */
     var mp = D.querySelectorAll(".mob-panel"); for (var i = 0; i < mp.length; i++) {
       if (!mp[i].querySelector(".nofa-a11y-mi")) { var links = mp[i].querySelectorAll("a.mob-link"); var last = links[links.length - 1]; if (last) { var mi = D.createElement("button"); mi.type = "button"; mi.className = "mob-link nofa-a11y-mi"; mi.textContent = "♿ " + tt().btn; last.parentNode.insertBefore(mi, last.nextSibling); } }
