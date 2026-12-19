@@ -54,7 +54,11 @@
       window.addEventListener("wheel", function (e) {
         if (!el.contains(e.target)) { return; }
         e.stopPropagation();
-        if (!(e.ctrlKey || e.metaKey)) { if (typeof window.nofaWheelOut === "function") { window.nofaWheelOut(e); } return; }
+        if (!(e.ctrlKey || e.metaKey)) {
+          // sideways swipe moves the map left / right (Armen 2026-12-19); up / down scrolls the page
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); var g = self._mk.region, k0 = e.deltaMode === 1 ? 16 : 1;
+            self._mk.region = new mk.CoordinateRegion(new mk.Coordinate(g.center.latitude, g.center.longitude + e.deltaX * k0 * g.span.longitudeDelta / (el.clientWidth || 800)), g.span); return; }
+          if (typeof window.nofaWheelOut === "function") { window.nofaWheelOut(e); } return; }
         e.preventDefault();
         var dy = e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1)); dy = Math.max(-40, Math.min(40, dy));
         var f = Math.exp(dy * (e.ctrlKey && !e.metaKey ? 0.012 : 0.004)), r = self._mk.region, c = r.center, p = c;
