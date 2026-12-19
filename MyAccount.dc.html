@@ -12,7 +12,7 @@
   var acc = A[key]; if (!acc || !acc.email) { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} return; }
   var em = String(acc.email).toLowerCase();
   ov["noa-user"] = JSON.stringify(acc); ov["noa-session"] = em + "|" + (acc.type === "biz" ? "biz" : "retail");
-  var SESS = { "noa-user": 1, "noa-session": 1 };
+  var SESS = { "noa-user": 1, "noa-session": 1, "noa-sync-meta": 1, "noa-sync-sent": 1 }; /* the admin's own sync cursor stays untouched by the store page (2026-12-18: it skipped a stock change) */
   /* the customer's own keys, saved for them in manage mode */
   var OWN = function (k) { return k === "noa-accounts" || k === "noa-orders" || ["noa-ws-orders|", "noa-chat|", "noa-chat|retail:", "noa-members|", "noa-deposit|", "noa-depsign|", "noa-rewards|", "noa-invites|"].some(function (p) { return k === p + em; }); };
   var dirty = {}, tmr = 0, st = { n: 0, err: 0 };
