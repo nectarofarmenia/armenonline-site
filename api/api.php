@@ -646,7 +646,7 @@ function sms_tick($db, $force = false) {
   if ($tk && $live) { $cc = 0; $rows = json_decode((string) apri_rpc('nofa_track_tokens', ['p_token' => $tk['v'], 'p_ids' => array_slice($live, 0, 200)], $cc), true); foreach ((array) $rows as $r) { if (is_array($r) && isset($r['id'])) { $TK[(string) $r['id']] = $r; } } }
   $base = 'https://nectarofarmenia.com'; $sent = []; $errs = []; $nw = 0; $ONW = json_decode((kv_get($db, 'noa-onway') ?: ['v' => '{}'])['v'], true) ?: [];
   $send = function ($id, $k, $txt, $ph) use ($db, $c, &$SENT, &$sent, &$errs) { if (!empty($SENT[$id . '|' . $k])) { return; } $e = null; $ok = sms_one($c, $ph, $txt, $e); $SENT[$id . '|' . $k] = ['t' => now_ms(), 'ok' => $ok]; if ($ok) { $sent[] = $id . '|' . $k; } else { $errs[] = $id . '|' . $k . ': ' . $e; }
-    $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = [gmdate('c'), $id, $k, $ok, $ok ? '' : $e]; kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); };
+    $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = [gmdate('c'), $id, $k, $ok, $ok ? '' : $e, (string) ($GLOBALS['__sms_id'] ?? '')]; kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); };
   foreach ($O as $id => $o) { $l = $o['l']; $r = $TK[$id] ?? null; $st = (string) ($r['status'] ?? ''); $dd = (string) ($r['ddate'] ?? '') ?: $o['day'];
     if (empty($SENT[$id . '|c'])) { $send($id, 'c', sms_tpl($o['pk'] ? 'cp' : 'c', $l, ['no' => $o['no'], 'd' => sms_day($dd, $l)]), $o['ph']); continue; }
     if (!empty($o['paid']) && empty($SENT[$id . '|p'])) { $am = $o['amt'] > 0 ? ($l === 'hy' ? ', $' : ', $') . number_format($o['amt'], 2) : ''; $send($id, 'p', sms_tpl('p', $l, ['no' => $o['no'], 'amt' => $l === 'hy' ? $am : ($am !== '' ? ' (' . substr($am, 2) . ')' : '')]), $o['ph']); }
@@ -825,7 +825,8 @@ function sms_one($c, $to, $text, &$err) {
   $code = 0; $r = false;
   if (function_exists('curl_init')) { $ch = curl_init($url); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_HTTPHEADER => $hdr]); $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch); }
   else { $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 20, 'ignore_errors' => true, 'header' => implode("\r\n", $hdr) . "\r\n", 'content' => $payload]]); $r = @file_get_contents($url, false, $ctx); if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $mm)) { $code = (int) $mm[1]; } }
-  if ($code >= 200 && $code < 300) { return true; }
+  $GLOBALS['__sms_id'] = '';
+  if ($code >= 200 && $code < 300) { $jj = json_decode((string) $r, true); $GLOBALS['__sms_id'] = (string) ($jj['data']['id'] ?? $jj['sid'] ?? ''); return true; }
   $j = json_decode((string) $r, true); $err = (string) ($j['errors'][0]['detail'] ?? $j['message'] ?? ('http ' . $code)); $err = substr($err, 0, 160); return false;
 }
 function mail_cfg($db) { $r = kv_get($db, '__mail'); return $r ? (json_decode($r['v'], true) ?: []) : []; }
@@ -1494,6 +1495,11 @@ switch ($a) {
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
     $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $OP = json_decode((kv_get($db, '__sms_optin') ?: ['v' => '{}'])['v'], true) ?: [];
+    $c0 = sms_conf($db); $chk = 0;
+    if (!empty($c0['key']) && ($c0['provider'] ?? '') !== 'twilio') { for ($i = count($L) - 1; $i >= 0 && $chk < 10; $i--) { $tid = $L[$i][5] ?? ''; if (!$tid || !empty($L[$i][6])) { continue; } $chk++;
+      $ch = curl_init('https://api.telnyx.com/v2/messages/' . rawurlencode($tid)); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c0['key']]]); $rr = json_decode((string) curl_exec($ch), true); curl_close($ch);
+      $to0 = $rr['data']['to'][0] ?? []; $stt = (string) ($to0['status'] ?? ''); if ($stt) { $L[$i][6] = $stt . (!empty($to0['carrier']) ? ' · ' . $to0['carrier'] : ''); } }
+      if ($chk) { kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); } }
     out(['ok' => true, 'on' => !empty($A['on']), 'log' => array_slice($L, -30), 'optins' => count(array_filter($OP, function ($o) { return !empty($o['on']); })), 'tick' => (int) ((kv_get($db, '__sms_tick') ?: ['v' => '0'])['v'])]);
   case 'sms_info':
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
@@ -1525,7 +1531,7 @@ switch ($a) {
       $e = null; $ok = smtp_send($m, $to, ($hy ? 'Պատվերը հաստատված է · ' : 'Order confirmed · ') . $no . ' · Nectar of Armenia', mail_tpl($hy ? 'Ձեր պատվերը հաստատված է ✓' : 'Your order is confirmed ✓', $inner, $hy ? 'hy' : 'en'), $e);
       $rec['mail'] = (bool) $ok; if (!$ok) { $err = 'send: ' . substr((string) $e, 0, 120); }
       if ($smsOn) { $c = sms_conf($db); $se = null; $sok = false; if (!empty($c['key'])) { $txt = $hy ? ('Nectar of Armenia ✓ Պատվերը ' . $no . ' հաստատված է · ' . $dL . ($slot !== '' ? ', ' . $slot : '') . '։ Անջատել՝ STOP') : ('Nectar of Armenia: order ' . $no . ' confirmed · ' . $dL . ($slot !== '' ? ', ' . $slot : '') . '. Reply STOP to opt out.'); $sok = sms_one($c, $ph, $txt, $se);
-          $LG = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $LG[] = [gmdate('c'), $no, 'confirm', $sok, $sok ? '' : $se]; kv_put($db, '__sms_log', json_encode(array_slice($LG, -100), JSON_UNESCAPED_UNICODE)); } $rec['sms'] = $sok ? 'sent' : ('failed: ' . substr((string) ($se ?: 'no sms setup'), 0, 80)); } else { $rec['sms'] = 'off'; }
+          $LG = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $LG[] = [gmdate('c'), $no, 'confirm', $sok, $sok ? '' : $se, (string) ($GLOBALS['__sms_id'] ?? '')]; kv_put($db, '__sms_log', json_encode(array_slice($LG, -100), JSON_UNESCAPED_UNICODE)); } $rec['sms'] = $sok ? 'sent' : ('failed: ' . substr((string) ($se ?: 'no sms setup'), 0, 80)); } else { $rec['sms'] = 'off'; }
     }
     $CF[$no] = $rec; kv_put($db, '__ordconf', json_encode(array_slice($CF, -400, null, true), JSON_UNESCAPED_UNICODE));
     out(['ok' => $err === null, 'err' => $err, 'rec' => $rec]);
