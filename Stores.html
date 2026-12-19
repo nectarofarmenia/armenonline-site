@@ -85,17 +85,27 @@ function cityOf(x){var d=x.r?x.r.data:{};if(d.city)return String(d.city).trim();
   var p=ad.split(",").map(function(t){return t.trim().replace(/\s*\b(CA|California)\b.*$/i,"").trim();}).filter(function(t,i){return i>0&&t&&!/\d/.test(t)&&!/^(unit|suite|ste|apt|#)/i.test(t);});return p.length?p[p.length-1]:"";}
 function addrOf(x){var d=x.r?x.r.data:{};return d.addr||(x.cl&&x.cl.addr)||"";}
 var GEO={};try{GEO=JSON.parse(localStorage.getItem("noa-geo")||"{}")||{};}catch(e){}
-function geoBatch(list,cb){var need=list.filter(function(q){return GEO[q]===undefined;});if(!need.length){cb();return;}
-  api("geo",{a:need}).then(function(j){if(j&&j.ok){Object.keys(j.g||{}).forEach(function(q){GEO[q]=j.g[q];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}NEWG=1;
+var SEEN={},SEENALL=0;function geoBatch(list,cb){var need=list.filter(function(q){return !SEEN[q];});if(!need.length){cb();return;}
+  api("geo",{a:need}).then(function(j){if(j&&j.ok){need.forEach(function(q){if(j.left&&!(q in (j.g||{})))return;SEEN[q]=1;});Object.keys(j.g||{}).forEach(function(q){GEO[q]=j.g[q];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}NEWG=1;
       if(j.left&&Object.keys(j.g||{}).length){geoBatch(list,cb);return;}}cb();}).catch(function(){cb();});}
 var SHOP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>';
 var MAP=null,LAY=null,MK={},FIT="",NEWG=0,GEOBUSY=0;
 /* Apple Maps first (token from our server, admin only, same as Map.html); the old map if Apple Maps cannot load */
 var LL=null,MKW=1;(function(){function leaf(){if(MKW){MKW=0;if(ROWS)draw();}}setTimeout(leaf,12000);
   fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw 0;var first=j.token;
-    return new Promise(function(res,rej){window.__mkReady=res;var sc=document.createElement("script");sc.src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js";sc.crossOrigin="anonymous";sc.setAttribute("data-callback","__mkReady");sc.setAttribute("data-libraries","map,annotations");sc.onerror=rej;document.head.appendChild(sc);})
+    return new Promise(function(res,rej){window.__mkReady=res;var sc=document.createElement("script");sc.src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js";sc.crossOrigin="anonymous";sc.setAttribute("data-callback","__mkReady");sc.setAttribute("data-libraries","map,annotations,services");sc.onerror=rej;document.head.appendChild(sc);})
     .then(function(){mapkit.init({language:"en",authorizationCallback:function(d){if(first){var x=first;first="";d(x);}else{fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(k){d(k.token||"");},function(){d("");});}}});
       if(!MKW||!window.nofaMKL)throw 0;LL=window.nofaMKL(mapkit);MKW=0;document.documentElement.classList.add("apple-map");if(ROWS)draw();});}).catch(leaf);})();
+/* Apple finds the store itself (name + address) — the street-range guess can be km off (Armen 2026-12-19, Armen Market) */
+var FIXDONE=0;function appleFix(){if(FIXDONE||!window.mapkit||!mapkit.Search||!ROWS||!SEENALL)return;FIXDONE=1;var list=joined().filter(function(x){var a=addrOf(x);return a&&!(GEO[a]&&GEO[a].src==="apple");}),out={},i=0;
+  function num(t){var m=String(t).match(/^\s*(\d+)/);return m?m[1]:"";}
+  function next(){if(i>=list.length){var k=Object.keys(out);if(!k.length)return;api("geo_put",{g:out}).then(function(){k.forEach(function(a){GEO[a]=out[a];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}draw();});return;}
+    var x=list[i++],a=addrOf(x),nm=x.r?x.r.data.name:x.cl.name,n=num(a);
+    new mapkit.Search({region:new mapkit.CoordinateRegion(new mapkit.Coordinate(34.15,-118.3),new mapkit.CoordinateSpan(1.2,1.6))}).search(nm+", "+a,function(e,d){var p=null;
+      if(!e&&d&&d.places){d.places.some(function(z){if(n&&num(z.formattedAddress)===n){p=z;return true;}return false;});}
+      if(p){out[a]={lat:p.coordinate.latitude,lon:p.coordinate.longitude,city:p.locality||"",src:"apple"};setTimeout(next,120);return;}
+      new mapkit.Geocoder({language:"en"}).lookup(a,function(e2,d2){var z=!e2&&d2&&d2.results&&d2.results[0];if(z&&(!n||num(z.formattedAddress)===n)){out[a]={lat:z.coordinate.latitude,lon:z.coordinate.longitude,city:z.locality||"",src:"apple"};}setTimeout(next,120);});});}
+  next();}
 function mapInit(){if(MAP)return true;if(MKW)return false;if(!LL){if(typeof L==="undefined")return false;LL=L;}var el=document.getElementById("map");
   MAP=LL.map(el,{scrollWheelZoom:false,zoomControl:true}).setView([34.15,-118.25],10);
   LL.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, OpenStreetMap"}).addTo(MAP);
@@ -104,8 +114,8 @@ function mapInit(){if(MAP)return true;if(MKW)return false;if(!LL){if(typeof L===
   document.getElementById("leg").innerHTML=STG.map(function(s){return s[0]==="client"?'<span><b class="lshop">'+SHOP+'</b>'+esc(s[1])+'</span>':'<span><i style="background:'+SC[s[0]]+'"></i>'+esc(s[1])+'</span>';}).join("");return true;}
 function openRow(id){OPEN[id]=1;draw();var a=document.querySelector('.st[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');if(a){a.scrollIntoView({block:"center",behavior:"smooth"});var n=a.querySelector(".nm");if(n)n.focus({preventScroll:true});}}
 function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return addrOf(x);}).sort(function(a,b){return (a.c.stage==="client"?1:0)-(b.c.stage==="client"?1:0);}),key=F.st+"|"+F.city+"|"+F.pri+"|"+F.q,gst=document.getElementById("gst");
-  var miss=todo.filter(function(x){return GEO[addrOf(x)]===undefined;});
-  if(miss.length&&!GEOBUSY){GEOBUSY=1;gst.textContent="Հասցեները որոնվում են…";geoBatch(miss.map(addrOf),function(){GEOBUSY=0;if(NEWG){NEWG=0;draw();}});}
+  var miss=todo.filter(function(x){return !SEEN[addrOf(x)];});
+  if(miss.length&&!GEOBUSY){GEOBUSY=1;gst.textContent="Հասցեները որոնվում են…";geoBatch(miss.map(addrOf),function(){GEOBUSY=0;SEENALL=1;if(NEWG){NEWG=0;draw();}else if(LL&&LL.__mk){appleFix();}});}
   LAY.clearLayers();var pts=[],nf=0;
   todo.forEach(function(x){var a=addrOf(x),g=GEO[a],id=x.r?x.r.id:"acct:"+x.c.acct,nm=x.r?x.r.data.name:x.cl.name;if(!g){if(g===null)nf++;return;}pts.push([g.lat,g.lon]);
     var cli=x.c.stage==="client";
@@ -114,6 +124,7 @@ function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return 
      .bindPopup('<div class="pop"><b>'+esc(nm)+'</b><br>'+esc(SL[x.c.stage])+'<br>'+esc(a)+(x.cl&&x.cl.o?'<br>🧾 '+x.cl.o+' պատվեր · '+money(x.cl.rev):'')+'<br><button type="button" data-goto="'+esc(id)+'">Բացել տողը</button></div>');});
   if(!GEOBUSY)gst.textContent=pts.length+" խանութ քարտեզում"+(nf?" · "+nf+" հասցե չգտնվեց":"")+(L0.length>todo.length?" · "+(L0.length-todo.length)+" առանց հասցեի":"");
   if(FIT!==key&&pts.length&&!GEOBUSY){FIT=key;MAP.fitBounds(pts,{padding:[30,30],maxZoom:14});}
+  if(!miss.length)SEENALL=1;if(LL&&LL.__mk&&SEENALL)appleFix();
   setTimeout(function(){MAP.invalidateSize();},50);}
 var ROWS=null,ERR="",F={st:"",q:"",city:"",pri:false},SAVE={};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}

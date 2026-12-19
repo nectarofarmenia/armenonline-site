@@ -1277,6 +1277,13 @@ switch ($a) {
     if (($b['act'] ?? '') === 'drop') { $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; $D[$ref] = ['t' => time(), 'a' => [], 'dropped' => 1]; kv_put($db, '__stock_done', json_encode($D)); stock_hold_clear($db, $ref); stock_log($db, $ref . ' (չհանվեց)', []); out(['ok' => true, 'did' => 'drop']); }
     if (($b['act'] ?? '') === 'apply') { if (!empty($H[$ref]['unit'])) { out(['ok' => false, 'err' => 'unit']); } $did = stock_out($db, $ref, (array) $H[$ref]['it'], true); if ($did) { stock_log($db, $ref, (array) $H[$ref]['it']); } out(['ok' => true, 'did' => $did ? 'apply' : 'already']); }
     out(['ok' => false, 'err' => 'act']);
+  case 'geo_put': // admin: exact store coordinates found by Apple Maps (name + address) replace the street-range guess
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = json_decode(file_get_contents('php://input'), true) ?: []; $G = json_decode((kv_get($db, '__geo_addr') ?: ['v' => '{}'])['v'], true) ?: []; $n = 0;
+    foreach (array_slice((array) ($b['g'] ?? []), 0, 300, true) as $q => $v) { $q = substr(trim((string) $q), 0, 160); if ($q === '' || !is_array($v)) { continue; } $la = (float) ($v['lat'] ?? 0); $lo = (float) ($v['lon'] ?? 0);
+      if ($la < 32 || $la > 36 || $lo < -120 || $lo > -116) { continue; } $G[strtolower($q)] = ['lat' => round($la, 6), 'lon' => round($lo, 6), 'city' => substr((string) ($v['city'] ?? ''), 0, 40), 'src' => 'apple']; $n++; }
+    if ($n) { kv_put($db, '__geo_addr', json_encode($G, JSON_UNESCAPED_UNICODE)); }
+    out(['ok' => true, 'n' => $n]);
   case 'geo': // admin: addresses -> coordinates for the stores map (cached in __geo_addr; a few new ones per call)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = json_decode(file_get_contents('php://input'), true) ?: []; $A = array_slice(array_values(array_unique(array_filter(array_map(function ($x) { return substr(trim((string) $x), 0, 160); }, (array) ($b['a'] ?? []))))), 0, 300);
