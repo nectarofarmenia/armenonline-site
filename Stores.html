@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="hy"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#F7F3EA;font:14.5px/1.45 Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#1E2A24}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}
+.card{background:#fff;border-radius:20px;padding:18px;border:1px solid #ECE3CF;margin-bottom:14px}
+h1{font-family:'Noto Serif Armenian',Georgia,serif;font-weight:600;color:#1D5545;margin:0;font-size:22px}.sub{color:#5E6A63;font-size:13.5px;margin:4px 0 0}
+.pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:14px}
+.pipe button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1.5px solid #ECE3CF;border-radius:14px;background:#FBF9F4;color:#1E2A24;font:inherit;cursor:pointer;text-align:left;min-height:64px}
+.pipe button b{font-size:20px;font-variant-numeric:tabular-nums}.pipe button span{font-size:12.5px;color:#4A5650}
+.pipe button[aria-pressed="true"]{border-color:#1D5545;background:#E8F1EC}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.tools input,.tools select{min-height:42px;border:1px solid #D8CFB9;border-radius:12px;padding:0 12px;font:inherit;background:#fff;color:#1E2A24}
+.tools input[type=search]{flex:1 1 220px}
+.btn{min-height:42px;padding:0 16px;border:0;border-radius:12px;background:#1D5545;color:#fff;font:700 14px Manrope,'Noto Sans Armenian',sans-serif;cursor:pointer}
+.btn.lite{background:#fff;color:#1D5545;border:1.5px solid #1D5545}
+.chk{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;min-height:42px}
+.list{display:flex;flex-direction:column;gap:10px}
+.st{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px 16px;padding:14px;border:1px solid #ECE3CF;border-radius:16px;background:#fff}
+@media(max-width:720px){.st{grid-template-columns:1fr}}
+.st h3{margin:0;font-size:16px;color:#1D5545;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.st .ad{font-size:13px;color:#4A5650}.st .ad a{color:#1D5545}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.t-lead{background:#EEF2F0;color:#3E4A44}.t-contact{background:#E6EEF9;color:#1F4E8C}.t-talks{background:#FFF1D6;color:#7A4B00}.t-trial{background:#F3E8FF;color:#5B2D8C}.t-client{background:#DDF2E5;color:#1E6B45}.t-paused{background:#F1F1F1;color:#555}.t-no{background:#FBE4E1;color:#A3271C}
+.stat{font-size:13px;color:#1E6B45;font-weight:600;margin-top:4px}.drv{font-size:12.5px;color:#5E6A63;margin-top:2px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:#3E4A44}
+.f input,.f select,.f textarea{min-height:38px;border:1px solid #D8CFB9;border-radius:10px;padding:6px 10px;font:400 13.5px Manrope,'Noto Sans Armenian',sans-serif;color:#1E2A24;background:#fff}
+.f .w{grid-column:1/-1}.f textarea{min-height:56px;resize:vertical}
+.late{color:#A3271C!important}.saved{font-size:12px;color:#1E6B45;min-height:16px}
+.star{border:0;background:transparent;font-size:18px;cursor:pointer;line-height:1;padding:2px;min-width:32px;min-height:32px}
+.empty{padding:24px;text-align:center;color:#5E6A63}.err{padding:12px;border-radius:12px;background:#FBE4E1;color:#A3271C}
+.new{display:none}.new.on{display:block}
+:focus-visible{outline:3px solid #1D5545;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<script>if(/[?&]embed=1/.test(location.search)){document.documentElement.className+=" emb";}</script>
+</head><body>
+<main class="wrap" id="main">
+<section class="card">
+  <h1>Խանութներ</h1>
+  <p class="sub">Բոլոր խանութները մեկ տեղում. պոտենցիալները, որոնց հետ խոսում ենք, և որոնց արդեն ապրանք ենք տալիս։ Նույն ցուցակն է, որ վարորդները տեսնում են Chef Apri-ում։</p>
+  <div class="pipe" id="pipe" role="group" aria-label="Փուլեր"></div>
+  <div class="tools">
+    <label class="sr" for="q">Որոնել</label><input id="q" type="search" placeholder="Որոնել՝ անուն, հասցե, նշում" autocomplete="off">
+    <label class="sr" for="city">Քաղաք</label><select id="city"></select>
+    <label class="chk"><input type="checkbox" id="pri"> ⭐ Առաջնահերթ</label>
+    <button type="button" class="btn lite" id="addB">＋ Նոր խանութ</button>
+  </div>
+  <form class="new card" id="newF" style="margin:12px 0 0;background:#FBF9F4">
+    <div class="f"><label>Անուն<input id="nN" required maxlength="80"></label><label>Քաղաք<input id="nC" maxlength="40" value="Glendale"></label>
+    <label class="w">Հասցե<input id="nA" maxlength="140" placeholder="1234 N Brand Blvd, Glendale, CA 91203"></label>
+    <label>Փուլ<select id="nS"></select></label><label>Կոնտակտ (ոչ պարտադիր)<input id="nW" maxlength="60"></label></div>
+    <div class="tools"><button class="btn" type="submit">Ավելացնել</button><button class="btn lite" type="button" id="nX">Չեղարկել</button><span class="saved" id="nMsg" role="status"></span></div>
+  </form>
+</section>
+<section id="out" aria-live="polite"></section>
+</main>
+<script>
+(function(){
+var STG=[["lead","Պոտենցիալ"],["contact","Կապ ենք հաստատել"],["talks","Բանակցություններ"],["trial","Փորձնական պատվեր"],["client","Ապրանք ենք տալիս"],["paused","Դադար"],["no","Հրաժարվել է"]];
+var SL={};STG.forEach(function(x){SL[x[0]]=x[1];});
+var ROWS=null,ERR="",F={st:"",q:"",city:"",pri:false},SAVE={};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function J(k,d){try{var v=JSON.parse(localStorage.getItem(k)||"null");return v==null?d:v;}catch(e){return d;}}
+function nrm(s){return String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9ա-ֆ]+/g," ").replace(/\b(market|grocery|groceries|deli|inc|llc|the|and|store|foods?)\b/g," ").replace(/\s+/g," ").trim();}
+function money(v){return "$"+Math.round(v).toLocaleString("en-US");}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function slug(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);}
+/* our wholesale customers from this site: accounts + approved store orders (same browser storage as the admin) */
+function clients(){var ACC=J("noa-accounts",{}),C={};
+  Object.keys(ACC).forEach(function(k){var a=ACC[k];if(!a||!(a.type==="biz"||/\|biz$/.test(k)))return;var em=String(a.email||"").toLowerCase();if(!em)return;
+    C[em]={em:em,name:a.biz||((a.first||"")+" "+(a.last||"")).trim()||em,addr:a.addr||"",phone:a.phone||"",o:0,rev:0,last:"",dep:0};});
+  for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(!key||key.indexOf("noa-ws-orders|")!==0||key==="noa-ws-orders|demo")continue;var em=key.slice(14).toLowerCase();
+    J(key,[]).forEach(function(o){if(!o||o.ap!=="approved")return;var c=C[em]||(C[em]={em:em,name:em,addr:o.locAddr||"",phone:"",o:0,rev:0,last:"",dep:0});c.o++;c.rev+=+o.amt||0;var d=String(o.date||"").slice(0,10);if(d>c.last)c.last=d;if(o.dep&&!o.paid)c.dep+=+o.amt||0;});}
+  return C;}
+function crmOf(r){var d=r.data||{},c=d.crm||{};return{stage:c.stage||(d.status==="main"?"client":d.status==="no"?"no":"lead"),who:c.who||"",tel:c.tel||"",next:c.next||"",nextAt:c.nextAt||"",note:c.note||"",acct:c.acct||"",pri:c.pri!=null?!!c.pri:d.status==="target"||d.status==="main"};}
+function api(a,body){return fetch("api/api.php?a="+a,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json();});}
+function load(){api("apri_pr").then(function(j){if(!j||!j.ok){ERR=j&&j.err==="auth"?"Մուտք գործեք ադմին՝ նորից":"Չհաջողվեց բեռնել ցուցակը"+(j&&j.err?" ("+j.err+")":"");ROWS=ROWS||[];draw();return;}
+  ROWS=(Array.isArray(j.rows)?j.rows:[]).map(function(r){return{id:r.id,data:r.data||{}};});ERR="";draw();}).catch(function(){ERR="Կապ չկա";ROWS=ROWS||[];draw();});}
+/* tie each of our customers to a store: saved link first, then the same name */
+function joined(){var C=clients(),used={},out=[];
+  (ROWS||[]).forEach(function(r){var c=crmOf(r),cl=null;if(c.acct&&C[c.acct]){cl=C[c.acct];}else{var n=nrm(r.data.name);if(n){Object.keys(C).some(function(em){if(!used[em]&&nrm(C[em].name)===n){cl=C[em];return true;}return false;});}}
+    if(cl)used[cl.em]=1;out.push({r:r,c:c,cl:cl});});
+  Object.keys(C).forEach(function(em){if(used[em])return;var cl=C[em];out.push({r:null,c:{stage:cl.o?"client":"lead",who:"",tel:cl.phone,next:"",nextAt:"",note:"",acct:em,pri:true},cl:cl});});
+  return out;}
+function draw(){var all=joined(),cnt={};STG.forEach(function(s){cnt[s[0]]=0;});all.forEach(function(x){cnt[x.c.stage]=(cnt[x.c.stage]||0)+1;});
+  document.getElementById("pipe").innerHTML='<button type="button" data-st="" aria-pressed="'+(F.st==="")+'"><b>'+all.length+'</b><span>Բոլորը</span></button>'+STG.map(function(s){return '<button type="button" data-st="'+s[0]+'" aria-pressed="'+(F.st===s[0])+'"><b>'+cnt[s[0]]+'</b><span>'+s[1]+'</span></button>';}).join("");
+  var cities={};all.forEach(function(x){var c=x.r?x.r.data.city:"";if(c)cities[c]=1;});var cs=document.getElementById("city");var cv=F.city;
+  cs.innerHTML='<option value="">Բոլոր քաղաքները</option>'+Object.keys(cities).sort().map(function(c){return '<option'+(c===cv?' selected':'')+'>'+esc(c)+'</option>';}).join("");
+  var q=nrm(F.q),L=all.filter(function(x){var d=x.r?x.r.data:{};if(F.st&&x.c.stage!==F.st)return false;if(F.city&&d.city!==F.city)return false;if(F.pri&&!x.c.pri)return false;
+    if(q){var h=nrm([d.name,d.addr,d.city,d.note,x.c.note,x.c.who,x.cl&&x.cl.name].join(" "));if(h.indexOf(q)<0)return false;}return true;});
+  var ord={client:0,trial:1,talks:2,contact:3,lead:4,paused:5,no:6};L.sort(function(a,b){return (ord[a.c.stage]-ord[b.c.stage])||((b.c.pri?1:0)-(a.c.pri?1:0))||String(a.r?a.r.data.name:a.cl.name).localeCompare(String(b.r?b.r.data.name:b.cl.name));});
+  var o=document.getElementById("out");
+  if(ROWS===null){o.innerHTML='<div class="card empty">Բեռնվում է…</div>';return;}
+  o.innerHTML=(ERR?'<div class="err" role="alert">'+esc(ERR)+'</div>':'')+'<div class="card"><div class="list">'+(L.length?L.map(row).join(""):'<p class="empty">Այս ֆիլտրով խանութ չկա։</p>')+'</div></div>';
+  bind();}
+function row(x){var d=x.r?x.r.data:{},c=x.c,cl=x.cl,id=x.r?x.r.id:"acct:"+c.acct,name=x.r?d.name:cl.name,addr=d.addr||(cl&&cl.addr)||"",late=c.nextAt&&c.nextAt<today();
+  return '<article class="st" data-id="'+esc(id)+'"><div><h3><button type="button" class="star" data-star aria-pressed="'+c.pri+'" aria-label="Առաջնահերթ">'+(c.pri?"⭐":"☆")+'</button>'+esc(name)+' <span class="tag t-'+c.stage+'">'+esc(SL[c.stage])+'</span></h3>'
+   +'<div class="ad">'+esc(d.city||"")+(addr?' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)+'" target="_blank" rel="noopener">'+esc(addr)+'</a>':'')+'</div>'
+   +(cl&&cl.o?'<div class="stat">🧾 '+cl.o+' պատվեր · '+money(cl.rev)+(cl.last?' · վերջինը '+esc(cl.last):'')+(cl.dep?' · դեպոզիտ '+money(cl.dep):'')+'</div>':cl?'<div class="stat">🌐 Գրանցված է կայքում ('+esc(cl.em)+'), պատվեր դեռ չկա</div>':'')
+   +(d.status||d.note?'<div class="drv">🚚 Վարորդների նշում՝ '+esc({main:"⭐ հիմնական",target:"🎯 թիրախ",later:"⏳ հետո",no:"✕ ոչ"}[d.status]||"")+(d.note?' '+esc(d.note):'')+'</div>':'')
+   +(x.r?'':'<div class="drv">Այս հաճախորդը դեռ խանութների ցուցակում չէ. փուլ ընտրելիս կավելանա։</div>')
+   +'</div><div class="f">'
+   +'<label>Փուլ<select data-k="stage">'+STG.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===c.stage?' selected':'')+'>'+s[1]+'</option>';}).join("")+'</select></label>'
+   +'<label>Կոնտակտ<input data-k="who" maxlength="60" value="'+esc(c.who)+'" placeholder="Անուն / պաշտոն"></label>'
+   +'<label>Հեռախոս<input data-k="tel" maxlength="30" inputmode="tel" value="'+esc(c.tel)+'"></label>'
+   +'<label class="'+(late?'late':'')+'">Հաջորդ քայլի օր<input data-k="nextAt" type="date" value="'+esc(c.nextAt)+'"></label>'
+   +'<label class="w">Հաջորդ քայլ<input data-k="next" maxlength="140" value="'+esc(c.next)+'" placeholder="Օր.՝ տանել նմուշներ, զանգել մենեջերին"></label>'
+   +'<label class="w">Նշում<textarea data-k="note" maxlength="500">'+esc(c.note)+'</textarea></label>'
+   +'<span class="saved w" role="status" data-saved></span></div></article>';}
+function save(art){var id=art.getAttribute("data-id"),x=null;joined().some(function(y){var yid=y.r?y.r.id:"acct:"+y.c.acct;if(yid===id){x=y;return true;}return false;});if(!x)return;
+  var c={};["stage","who","tel","nextAt","next","note"].forEach(function(k){var el=art.querySelector('[data-k="'+k+'"]');c[k]=el?el.value.trim():"";});
+  c.pri=art.querySelector("[data-star]").getAttribute("aria-pressed")==="true";if(x.cl)c.acct=x.cl.em;var old=x.c;
+  var log=((x.r&&x.r.data.crm&&x.r.data.crm.log)||[]).slice(-29);if(old.stage!==c.stage)log.push({at:new Date().toISOString(),t:SL[old.stage]+" → "+SL[c.stage]});c.log=log;
+  var rid=x.r?x.r.id:"p"+slug(x.cl.name+"-"+(x.cl.addr||x.cl.em)),data={crm:c};if(!x.r){data.name=x.cl.name;data.addr=x.cl.addr||"";data.city=(String(x.cl.addr).split(",")[1]||"").trim();data.src="admin";}
+  var st=art.querySelector("[data-saved]");st.textContent="Պահվում է…";
+  api("apri_pr_put",{id:rid,data:data}).then(function(j){if(!j||!j.ok){st.textContent="⚠ Չպահվեց"+(j&&j.err?" ("+j.err+")":"");return;}
+    var r=(ROWS||[]).filter(function(y){return y.id===rid;})[0];if(r){r.data=Object.assign({},r.data,data);}else{ROWS.push({id:rid,data:data});}st.textContent="✓ Պահված է";
+    if(old.stage!==c.stage||!x.r){draw();}}).catch(function(){st.textContent="⚠ Կապ չկա";});}
+function bind(){document.querySelectorAll("#pipe [data-st]").forEach(function(b){b.onclick=function(){F.st=b.getAttribute("data-st");draw();};});
+  document.querySelectorAll(".st").forEach(function(art){art.querySelectorAll("[data-k]").forEach(function(el){var ev=el.tagName==="SELECT"||el.type==="date"?"change":"input";
+      el.addEventListener(ev,function(){clearTimeout(SAVE[art.dataset.id]);SAVE[art.dataset.id]=setTimeout(function(){save(art);},ev==="change"?0:900);});});
+    art.querySelector("[data-star]").onclick=function(){var b=this,v=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(v));b.textContent=v?"⭐":"☆";save(art);};});}
+document.getElementById("q").addEventListener("input",function(e){F.q=e.target.value;draw();});
+document.getElementById("city").addEventListener("change",function(e){F.city=e.target.value;draw();});
+document.getElementById("pri").addEventListener("change",function(e){F.pri=e.target.checked;draw();});
+document.getElementById("nS").innerHTML=STG.map(function(s){return '<option value="'+s[0]+'">'+s[1]+'</option>';}).join("");
+document.getElementById("addB").onclick=function(){document.getElementById("newF").classList.add("on");document.getElementById("nN").focus();};
+document.getElementById("nX").onclick=function(){document.getElementById("newF").classList.remove("on");};
+document.getElementById("newF").onsubmit=function(e){e.preventDefault();var n=document.getElementById("nN").value.trim(),a=document.getElementById("nA").value.trim(),ci=document.getElementById("nC").value.trim(),m=document.getElementById("nMsg");if(!n)return;
+  var id="p"+slug(n+"-"+(a||ci));var data={name:n,addr:a,city:ci,status:"",note:"",src:"admin",crm:{stage:document.getElementById("nS").value,who:document.getElementById("nW").value.trim(),pri:true,log:[{at:new Date().toISOString(),t:"Ավելացվեց ադմինից"}]}};
+  m.textContent="Պահվում է…";api("apri_pr_put",{id:id,data:data}).then(function(j){if(!j||!j.ok){m.textContent="⚠ Չպահվեց";return;}ROWS.push({id:id,data:data});m.textContent="";document.getElementById("newF").reset();document.getElementById("newF").classList.remove("on");draw();}).catch(function(){m.textContent="⚠ Կապ չկա";});};
+var lastH=0;function post(){if(!/emb/.test(document.documentElement.className))return;var h=Math.ceil(document.querySelector(".wrap").getBoundingClientRect().bottom+window.scrollY);if(Math.abs(h-lastH)>4){lastH=h;try{parent.postMessage({nofaH:h,page:"Stores.html"},"*");}catch(x){}}}
+if(/emb/.test(document.documentElement.className)){document.documentElement.style.overflow="hidden";setInterval(post,500);window.addEventListener("wheel",function(e){if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;e.preventDefault();var k=e.deltaMode===1?32:(e.deltaMode===2?600:1);try{parent.postMessage({nofaWheel:e.deltaY*k},"*");}catch(x){}},{passive:false});}
+draw();load();
+})();
+</script>
+<script src="a11y.js?v=6" defer></script>
+</body></html>

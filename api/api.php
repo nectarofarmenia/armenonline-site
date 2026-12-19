@@ -1417,9 +1417,13 @@ switch ($a) {
   case 'apri_stock':   // admin: warehouse from Chef Apri (made, packed, lots with expiry)
   case 'apri_stock_push': // admin: this site's warehouse (packs + loose pieces) to Chef Apri
   case 'apri_cost_push':  // admin: cost sheet summary (cost per piece/pack, price list, recipe cost) to Chef Apri (admin-only there)
+  case 'apri_pr':      // admin: store list (prospects + pipeline) from Chef Apri — Armen 2026-12-19
+  case 'apri_pr_put':  // admin: save one store (pipeline stage, contact, next step, note)
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $t = kv_get($db, '__apri_token'); if (!$t) { out(['ok' => false, 'err' => 'no_token']); }
     if ($a === 'apri_drivers') { $fn = 'nofa_drivers'; $args = []; }
+    elseif ($a === 'apri_pr') { $fn = 'nofa_prospects'; $args = []; }
+    elseif ($a === 'apri_pr_put') { $b = body(); $id = substr(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($b['id'] ?? ''))), 0, 80); $d = is_array($b['data'] ?? null) ? $b['data'] : []; if (!$id || !$d) { out(['ok' => false, 'err' => 'bad']); } $fn = 'nofa_prospect_put'; $args = ['p_id' => $id, 'p_data' => $d]; }
     elseif ($a === 'apri_push') { $b = body(); $rows = array_slice(is_array($b['rows'] ?? null) ? $b['rows'] : [], 0, 500); foreach ($rows as &$rw) { if (isset($rw['data']['phone'])) { unset($rw['data']['phone']); } } unset($rw); $fn = 'nofa_push_deliveries'; $args = ['p_rows' => $rows]; }
     elseif ($a === 'apri_routes') { $fn = 'nofa_routes'; $args = []; }
     elseif ($a === 'apri_stock') { $fn = 'nofa_stock'; $args = []; }
