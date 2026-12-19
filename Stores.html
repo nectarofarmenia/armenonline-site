@@ -150,7 +150,7 @@ function smpTxt(items){return items.map(function(x){return pName(x[0])+" "+(x[1]
 function crmOf(r){var d=r.data||{},c=d.crm||{};return{stage:c.stage||(d.status==="main"?"client":d.status==="no"?"no":"lead"),who:c.who||"",tel:c.tel||"",next:c.next||"",nextAt:c.nextAt||"",note:c.note||"",acct:c.acct||"",pri:c.pri!=null?!!c.pri:d.status==="target"||d.status==="main"};}
 function api(a,body){return fetch("api/api.php?a="+a,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json();});}
 /* stores we already supply but that are only accounts on the site get a row in the shared list, so drivers see them in Chef Apri as partners */
-function syncClients(){joined().forEach(function(x){if(x.r||!x.cl||!x.cl.o||!x.cl.addr||/demo|test|review/i.test(x.cl.name+" "+x.cl.em))return;
+function syncClients(){joined().forEach(function(x){if(x.r&&x.c.stage==="client"&&!x.r.data.status){x.r.data.status="main";api("apri_pr_put",{id:x.r.id,data:{status:"main"}});}if(x.r||!x.cl||!x.cl.o||!x.cl.addr||/demo|test|review/i.test(x.cl.name+" "+x.cl.em))return;
   var a=x.cl.addr,p=a.split(",").map(function(t){return t.trim();}),city=(p.length>2?p[p.length-2]:(p[1]||"")).replace(/\s*\b(CA|California)\b.*$/i,"").trim();
   if(!city||/\d|unit|suite|ste|apt|#/i.test(city))city=(GEO[a]&&GEO[a].city)||"";var rid="p"+slug(x.cl.name+"-"+x.cl.em),data={name:x.cl.name,addr:a,city:city,src:"admin",status:"main",note:"",crm:Object.assign({},x.c,{stage:"client",acct:x.cl.em,pri:true})};
   api("apri_pr_put",{id:rid,data:data}).then(function(j){if(j&&j.ok){ROWS.push({id:rid,data:data});draw();}});});}
@@ -219,7 +219,7 @@ function putCrm(x,patch,cb){var c=Object.assign({},(x.r&&x.r.data.crm)||{},patch
 function saveAddr(art,inp){var x=rowOf(art);if(!x)return;var a=inp.value.trim().slice(0,140),msg=art.querySelector("[data-saved]");if(a===addrOf(x))return;
   var p=a.split(",").map(function(t){return t.trim();}),city=(p.length>2?p[p.length-2]:(p[1]||"")).replace(/\s*\b(CA|California)\b.*$/i,"").trim();
   var rid=x.r?x.r.id:"p"+slug(x.cl.name+"-"+x.cl.em),data={addr:a,city:city};
-  if(!x.r){data.name=x.cl.name;data.src="admin";data.status="";data.note="";data.crm=Object.assign({},x.c,{acct:x.cl.em});}
+  if(!x.r){data.name=x.cl.name;data.src="admin";data.status=x.c.stage==="client"?"main":"";data.note="";data.crm=Object.assign({},x.c,{acct:x.cl.em});}
   msg.textContent="Պահվում է…";api("apri_pr_put",{id:rid,data:data}).then(function(j){if(!j||!j.ok)throw 0;var r=(ROWS||[]).filter(function(y){return y.id===rid;})[0];if(r){r.data=Object.assign({},r.data,data);}else{ROWS.push({id:rid,data:data});}
     msg.textContent="Հասցեն պահված է";delete TRIED[a];FIT="";draw();}).catch(function(){msg.textContent="⚠ Չպահվեց";});}
 function giveSample(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("[data-smpmsg]"),items=[];
