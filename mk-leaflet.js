@@ -46,7 +46,7 @@
           ".mk-ctl{position:absolute;z-index:5;display:flex;flex-direction:column;gap:6px}.mk-ctl.topright{top:100px;right:10px}.mk-ctl.topleft{top:10px;left:10px}" +
           ".mk-bar{position:absolute;z-index:6;top:10px;left:10px;display:flex;gap:8px;flex-wrap:wrap}" +
           ".mk-bar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid rgba(0,0,0,.08);border-radius:10px;background:#fff;color:#1D5545;font:600 13px Manrope,'Noto Sans Armenian',system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}" +
-          ".mk-bar button[aria-pressed=true]{background:#1D5545;color:#fff}.mk-bar button:focus-visible{outline:3px solid #1D5545;outline-offset:2px}" +
+          ".mk-bar button[hidden]{display:none}.mk-bar button[aria-pressed=true]{background:#1D5545;color:#fff}.mk-bar button:focus-visible{outline:3px solid #1D5545;outline-offset:2px}" +
           ":fullscreen{width:100vw!important;height:100vh!important;border-radius:0!important;margin:0!important}.mk-fake-fs{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100vh!important;border-radius:0!important;margin:0!important}" +
           ".mk-ctl a{display:block;width:36px;height:36px;line-height:36px;text-align:center;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2);color:#1E2A24;text-decoration:none}";
         document.head.appendChild(s);
