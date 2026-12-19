@@ -1496,7 +1496,7 @@ switch ($a) {
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
     $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $OP = json_decode((kv_get($db, '__sms_optin') ?: ['v' => '{}'])['v'], true) ?: [];
     $c0 = sms_conf($db); $chk = 0;
-    if (!empty($c0['key']) && ($c0['provider'] ?? '') !== 'twilio') { for ($i = count($L) - 1; $i >= 0 && $chk < 10; $i--) { $tid = $L[$i][5] ?? ''; if (!$tid || !empty($L[$i][6])) { continue; } $chk++;
+    if (!empty($c0['key']) && ($c0['provider'] ?? '') !== 'twilio') { for ($i = count($L) - 1; $i >= 0 && $chk < 10; $i--) { $tid = $L[$i][5] ?? ''; if (!$tid || preg_match('/^(delivered|delivery_failed|sending_failed|delivery_unconfirmed)/', (string) ($L[$i][6] ?? ''))) { continue; } $chk++;
       $ch = curl_init('https://api.telnyx.com/v2/messages/' . rawurlencode($tid)); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c0['key']]]); $rr = json_decode((string) curl_exec($ch), true); curl_close($ch);
       $to0 = $rr['data']['to'][0] ?? []; $stt = (string) ($to0['status'] ?? ''); if ($stt) { $L[$i][6] = $stt . (!empty($to0['carrier']) ? ' · ' . $to0['carrier'] : ''); } }
       if ($chk) { kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); } }
