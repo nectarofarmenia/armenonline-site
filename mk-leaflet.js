@@ -21,6 +21,7 @@
       d.style.cssText = "width:" + 2 * r + "px;height:" + 2 * r + "px;border-radius:50%;box-sizing:border-box;cursor:pointer;" +
         "background:" + (o.fillColor || "#1D5545") + ";opacity:" + (o.fillOpacity == null ? 1 : Math.max(o.fillOpacity, .85)) + ";" +
         "border:" + w + "px solid " + (o.color || "#fff") + ";box-shadow:0 1px 3px rgba(0,0,0,.25)";
+      if (o.icon) { d.innerHTML = o.icon; d.style.display = "grid"; d.style.placeItems = "center"; d.style.color = "#fff"; d.style.boxShadow = "0 2px 6px rgba(0,0,0,.35)"; }
       var self = this; this._pop = ""; this._tip = "";
       this._a = new mk.Annotation(C(ll), function () { return d; }, {
         anchorOffset: new DOMPoint(0, r), size: { width: 2 * r, height: 2 * r },

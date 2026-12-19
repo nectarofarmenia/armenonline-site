@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hy"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js?v=5" defer></script>
+<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js?v=6" defer></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#F7F3EA;font:14.5px/1.45 Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#1E2A24}
 .wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}
@@ -31,7 +31,7 @@ h1{font-family:'Noto Serif Armenian',Georgia,serif;font-weight:600;color:#1D5545
 .cities button b{font-variant-numeric:tabular-nums;color:#1D5545;margin-left:4px}.cities button[aria-pressed="true"]{background:#1D5545;border-color:#1D5545;color:#fff}.cities button[aria-pressed="true"] b{color:#fff}
 #map{height:420px;border-radius:14px;border:1px solid #ECE3CF;margin-top:10px;z-index:0}@media(max-width:720px){#map{height:320px}}
 .mhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.mhead h2{margin:0;font-size:17px;color:#1D5545}
-.leg{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#3E4A44;margin-top:8px}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid #fff;box-shadow:0 0 0 1px #9aa}
+.leg{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#3E4A44;margin-top:8px}.leg .lshop{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1D5545;color:#fff;border:2px solid #C9A766;margin-right:4px;vertical-align:-6px}.leg .lshop svg{width:12px;height:12px}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid #fff;box-shadow:0 0 0 1px #9aa}
 .pop b{color:#1D5545}.pop button{margin-top:6px;min-height:32px;padding:0 10px;border:0;border-radius:8px;background:#1D5545;color:#fff;font:700 12.5px inherit;cursor:pointer}
 .st h3{margin:0;font-size:16px;color:#1D5545;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.st .ad{font-size:13px;color:#4A5650}.st .ad a{color:#1D5545}
 .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
@@ -88,6 +88,7 @@ var GEO={};try{GEO=JSON.parse(localStorage.getItem("noa-geo")||"{}")||{};}catch(
 function geoBatch(list,cb){var need=list.filter(function(q){return GEO[q]===undefined;});if(!need.length){cb();return;}
   api("geo",{a:need}).then(function(j){if(j&&j.ok){Object.keys(j.g||{}).forEach(function(q){GEO[q]=j.g[q];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}NEWG=1;
       if(j.left&&Object.keys(j.g||{}).length){geoBatch(list,cb);return;}}cb();}).catch(function(){cb();});}
+var SHOP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>';
 var MAP=null,LAY=null,MK={},FIT="",NEWG=0,GEOBUSY=0;
 /* Apple Maps first (token from our server, admin only, same as Map.html); the old map if Apple Maps cannot load */
 var LL=null,MKW=1;(function(){function leaf(){if(MKW){MKW=0;if(ROWS)draw();}}setTimeout(leaf,12000);
@@ -100,14 +101,15 @@ function mapInit(){if(MAP)return true;if(MKW)return false;if(!LL){if(typeof L===
   LL.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, OpenStreetMap"}).addTo(MAP);
   LL.circleMarker([34.1617,-118.2856],{radius:9,color:"#1D5545",weight:4,fillColor:"#fff",fillOpacity:1}).addTo(MAP).bindPopup("<b>Nectar of Armenia</b><br>6222 San Fernando Rd");
   LAY=LL.layerGroup().addTo(MAP);el.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-goto]");if(b)openRow(b.getAttribute("data-goto"));});
-  document.getElementById("leg").innerHTML=STG.map(function(s){return '<span><i style="background:'+SC[s[0]]+'"></i>'+esc(s[1])+'</span>';}).join("");return true;}
+  document.getElementById("leg").innerHTML=STG.map(function(s){return s[0]==="client"?'<span><b class="lshop">'+SHOP+'</b>'+esc(s[1])+'</span>':'<span><i style="background:'+SC[s[0]]+'"></i>'+esc(s[1])+'</span>';}).join("");return true;}
 function openRow(id){OPEN[id]=1;draw();var a=document.querySelector('.st[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');if(a){a.scrollIntoView({block:"center",behavior:"smooth"});var n=a.querySelector(".nm");if(n)n.focus({preventScroll:true});}}
 function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return addrOf(x);}),key=F.st+"|"+F.city+"|"+F.pri+"|"+F.q,gst=document.getElementById("gst");
   var miss=todo.filter(function(x){return GEO[addrOf(x)]===undefined;});
   if(miss.length&&!GEOBUSY){GEOBUSY=1;gst.textContent="Հասցեները որոնվում են…";geoBatch(miss.map(addrOf),function(){GEOBUSY=0;if(NEWG){NEWG=0;draw();}});}
   LAY.clearLayers();var pts=[],nf=0;
   todo.forEach(function(x){var a=addrOf(x),g=GEO[a],id=x.r?x.r.id:"acct:"+x.c.acct,nm=x.r?x.r.data.name:x.cl.name;if(!g){if(g===null)nf++;return;}pts.push([g.lat,g.lon]);
-    LL.circleMarker([g.lat,g.lon],{radius:x.c.pri?9:7,color:"#fff",weight:2,fillColor:SC[x.c.stage]||"#888",fillOpacity:.95}).addTo(LAY)
+    var cli=x.c.stage==="client";
+    LL.circleMarker([g.lat,g.lon],cli?{radius:14,color:"#C9A766",weight:3,fillColor:"#1D5545",fillOpacity:1,icon:SHOP}:{radius:x.c.pri?8:6,color:"#fff",weight:2,fillColor:SC[x.c.stage]||"#888",fillOpacity:.95}).addTo(LAY)
      .bindTooltip(esc(nm)+" · "+esc(SL[x.c.stage]),{direction:"top"})
      .bindPopup('<div class="pop"><b>'+esc(nm)+'</b><br>'+esc(SL[x.c.stage])+'<br>'+esc(a)+(x.cl&&x.cl.o?'<br>🧾 '+x.cl.o+' պատվեր · '+money(x.cl.rev):'')+'<br><button type="button" data-goto="'+esc(id)+'">Բացել տողը</button></div>');});
   if(!GEOBUSY)gst.textContent=pts.length+" խանութ քարտեզում"+(nf?" · "+nf+" հասցե չգտնվեց":"")+(L0.length>todo.length?" · "+(L0.length-todo.length)+" առանց հասցեի":"");
