@@ -77,7 +77,7 @@ function clients(){var ACC=J("noa-accounts",{}),C={};
 function crmOf(r){var d=r.data||{},c=d.crm||{};return{stage:c.stage||(d.status==="main"?"client":d.status==="no"?"no":"lead"),who:c.who||"",tel:c.tel||"",next:c.next||"",nextAt:c.nextAt||"",note:c.note||"",acct:c.acct||"",pri:c.pri!=null?!!c.pri:d.status==="target"||d.status==="main"};}
 function api(a,body){return fetch("api/api.php?a="+a,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json();});}
 function load(){api("apri_pr").then(function(j){if(!j||!j.ok){ERR=j&&j.err==="auth"?"Մուտք գործեք ադմին՝ նորից":"Չհաջողվեց բեռնել ցուցակը"+(j&&j.err?" ("+j.err+")":"");ROWS=ROWS||[];draw();return;}
-  ROWS=(Array.isArray(j.rows)?j.rows:[]).map(function(r){return{id:r.id,data:r.data||{}};});ERR="";draw();}).catch(function(){ERR="Կապ չկա";ROWS=ROWS||[];draw();});}
+  ROWS=(Array.isArray(j.data)?j.data:Array.isArray(j.rows)?j.rows:[]).map(function(r){return{id:r.id,data:r.data||{}};});ERR="";draw();}).catch(function(){ERR="Կապ չկա";ROWS=ROWS||[];draw();});}
 /* tie each of our customers to a store: saved link first, then the same name */
 function joined(){var C=clients(),used={},out=[];
   (ROWS||[]).forEach(function(r){var c=crmOf(r),cl=null;if(c.acct&&C[c.acct]){cl=C[c.acct];}else{var n=nrm(r.data.name);if(n){Object.keys(C).some(function(em){if(!used[em]&&nrm(C[em].name)===n){cl=C[em];return true;}return false;});}}
