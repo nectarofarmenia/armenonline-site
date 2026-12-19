@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hy"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script>
+<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js" defer></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#F7F3EA;font:14.5px/1.45 Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#1E2A24}
 .wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}
@@ -89,11 +89,17 @@ function geoBatch(list,cb){var need=list.filter(function(q){return GEO[q]===unde
   api("geo",{a:need}).then(function(j){if(j&&j.ok){Object.keys(j.g||{}).forEach(function(q){GEO[q]=j.g[q];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}NEWG=1;
       if(j.left&&Object.keys(j.g||{}).length){geoBatch(list,cb);return;}}cb();}).catch(function(){cb();});}
 var MAP=null,LAY=null,MK={},FIT="",NEWG=0,GEOBUSY=0;
-function mapInit(){if(MAP||typeof L==="undefined")return !!MAP;var el=document.getElementById("map");
-  MAP=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView([34.15,-118.25],10);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, OpenStreetMap"}).addTo(MAP);
-  L.circleMarker([34.1617,-118.2856],{radius:9,color:"#1D5545",weight:4,fillColor:"#fff",fillOpacity:1}).addTo(MAP).bindPopup("<b>Nectar of Armenia</b><br>6222 San Fernando Rd");
-  LAY=L.layerGroup().addTo(MAP);el.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-goto]");if(b)openRow(b.getAttribute("data-goto"));});
+/* Apple Maps first (token from our server, admin only, same as Map.html); the old map if Apple Maps cannot load */
+var LL=null,MKW=1;(function(){function leaf(){if(MKW){MKW=0;if(ROWS)draw();}}setTimeout(leaf,12000);
+  fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw 0;var first=j.token;
+    return new Promise(function(res,rej){window.__mkReady=res;var sc=document.createElement("script");sc.src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js";sc.crossOrigin="anonymous";sc.setAttribute("data-callback","__mkReady");sc.setAttribute("data-libraries","map,annotations");sc.onerror=rej;document.head.appendChild(sc);})
+    .then(function(){mapkit.init({language:"en",authorizationCallback:function(d){if(first){var x=first;first="";d(x);}else{fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(k){d(k.token||"");},function(){d("");});}}});
+      if(!MKW||!window.nofaMKL)throw 0;LL=window.nofaMKL(mapkit);MKW=0;document.documentElement.classList.add("apple-map");if(ROWS)draw();});}).catch(leaf);})();
+function mapInit(){if(MAP)return true;if(MKW)return false;if(!LL){if(typeof L==="undefined")return false;LL=L;}var el=document.getElementById("map");
+  MAP=LL.map(el,{scrollWheelZoom:false,zoomControl:true}).setView([34.15,-118.25],10);
+  LL.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, OpenStreetMap"}).addTo(MAP);
+  LL.circleMarker([34.1617,-118.2856],{radius:9,color:"#1D5545",weight:4,fillColor:"#fff",fillOpacity:1}).addTo(MAP).bindPopup("<b>Nectar of Armenia</b><br>6222 San Fernando Rd");
+  LAY=LL.layerGroup().addTo(MAP);el.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-goto]");if(b)openRow(b.getAttribute("data-goto"));});
   document.getElementById("leg").innerHTML=STG.map(function(s){return '<span><i style="background:'+SC[s[0]]+'"></i>'+esc(s[1])+'</span>';}).join("");return true;}
 function openRow(id){OPEN[id]=1;draw();var a=document.querySelector('.st[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');if(a){a.scrollIntoView({block:"center",behavior:"smooth"});var n=a.querySelector(".nm");if(n)n.focus({preventScroll:true});}}
 function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return addrOf(x);}),key=F.st+"|"+F.city+"|"+F.pri+"|"+F.q,gst=document.getElementById("gst");
@@ -101,7 +107,7 @@ function mapDraw(L0){if(!mapInit())return;var todo=L0.filter(function(x){return 
   if(miss.length&&!GEOBUSY){GEOBUSY=1;gst.textContent="Հասցեները որոնվում են…";geoBatch(miss.map(addrOf),function(){GEOBUSY=0;if(NEWG){NEWG=0;draw();}});}
   LAY.clearLayers();var pts=[],nf=0;
   todo.forEach(function(x){var a=addrOf(x),g=GEO[a],id=x.r?x.r.id:"acct:"+x.c.acct,nm=x.r?x.r.data.name:x.cl.name;if(!g){if(g===null)nf++;return;}pts.push([g.lat,g.lon]);
-    L.circleMarker([g.lat,g.lon],{radius:x.c.pri?9:7,color:"#fff",weight:2,fillColor:SC[x.c.stage]||"#888",fillOpacity:.95}).addTo(LAY)
+    LL.circleMarker([g.lat,g.lon],{radius:x.c.pri?9:7,color:"#fff",weight:2,fillColor:SC[x.c.stage]||"#888",fillOpacity:.95}).addTo(LAY)
      .bindTooltip(esc(nm)+" · "+esc(SL[x.c.stage]),{direction:"top"})
      .bindPopup('<div class="pop"><b>'+esc(nm)+'</b><br>'+esc(SL[x.c.stage])+'<br>'+esc(a)+(x.cl&&x.cl.o?'<br>🧾 '+x.cl.o+' պատվեր · '+money(x.cl.rev):'')+'<br><button type="button" data-goto="'+esc(id)+'">Բացել տողը</button></div>');});
   if(!GEOBUSY)gst.textContent=pts.length+" խանութ քարտեզում"+(nf?" · "+nf+" հասցե չգտնվեց":"")+(L0.length>todo.length?" · "+(L0.length-todo.length)+" առանց հասցեի":"");
