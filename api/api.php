@@ -1345,7 +1345,12 @@ switch ($a) {
   case 'mapkit_token': // admin: short-lived Apple Maps token for this site only
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $K = json_decode((kv_get($db, '__mapkit') ?: ['v' => 'null'])['v'], true);
-    if (!$K || empty($K['p8'])) { out(['ok' => false, 'err' => 'nokey'], 404); }
+    if (!$K || empty($K['p8'])) { // no own key: ask Supabase «nofa-mapkit» (same Apple key as Chef Apri, secret MAPKIT_P8)
+      $t = kv_get($db, '__apri_token'); $org0 = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com');
+      if ($t) { $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 10, 'ignore_errors' => true, 'header' => "Content-Type: application/json\r\n", 'content' => json_encode(['t' => $t['v'], 'origin' => $org0])]]);
+        $j = json_decode((string) @file_get_contents('https://oddqwjvqqvoeqdrnasqc.supabase.co/functions/v1/nofa-mapkit', false, $ctx), true);
+        if (!empty($j['token'])) { out(['ok' => true, 'token' => $j['token'], 'via' => 'supabase']); } }
+      out(['ok' => false, 'err' => 'nokey'], 404); }
     $b64 = function ($x) { return rtrim(strtr(base64_encode($x), '+/', '-_'), '='); };
     $org = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com');
     if (!in_array($org, ['https://nectarofarmenia.com', 'https://www.nectarofarmenia.com'], true)) { $org = 'https://nectarofarmenia.com'; }
