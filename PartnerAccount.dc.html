@@ -1,39 +1,56 @@
 <!doctype html>
 <html lang="hy">
 <head><meta charset="utf-8"><script id="nofa-viewas">(function () {
-  /* Admin "see it as the customer": PartnerAccount / MyAccount opened with ?viewas=<email>|biz shows that customer's page, READ-ONLY.
-     Works only with the data this browser already has (the admin's copy); nothing is written: localStorage writes stay in memory,
-     and every API call except reading is answered "viewas" without reaching the server. */
-  var key = null; try { var m = location.search.match(/[?&]viewas=([^&#]+)/); if (m) { key = decodeURIComponent(m[1]); sessionStorage.setItem("nofa-viewas", key); } else { key = sessionStorage.getItem("nofa-viewas"); } } catch (e) {}
+  /* Admin opens a customer's own page. ?viewas=<email>|biz → READ-ONLY (nothing is written).
+     ?viewas=<email>|biz&manage=1 → MANAGE (Armen 2026-12-18: many stores won't order on the site, so he runs their page for them):
+     the page works as theirs; their data (orders, chat, account…) is saved with the admin's own session (api put), never with the
+     customer's token. Card payments, password, team, links and push sign-ups stay with the customer and are blocked here. */
+  var key = null, man = false; try { var m = location.search.match(/[?&]viewas=([^&#]+)/); if (m) { key = decodeURIComponent(m[1]); man = /[?&]manage=1/.test(location.search); sessionStorage.setItem("nofa-viewas", key); sessionStorage.setItem("nofa-va-m", man ? "1" : ""); } else { key = sessionStorage.getItem("nofa-viewas"); man = sessionStorage.getItem("nofa-va-m") === "1"; } } catch (e) {}
   if (!key) { return; }
   var LSo = window.localStorage, P = Storage.prototype, g = P.getItem, s = P.setItem, r = P.removeItem, ov = {}, del = {};
   var A = {}; try { A = JSON.parse(g.call(LSo, "noa-accounts") || "{}") || {}; } catch (e) {}
   var acc = A[key]; if (!acc || !acc.email) { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} return; }
-  ov["noa-user"] = JSON.stringify(acc); ov["noa-session"] = String(acc.email).toLowerCase() + "|" + (acc.type === "biz" ? "biz" : "retail");
+  var em = String(acc.email).toLowerCase();
+  ov["noa-user"] = JSON.stringify(acc); ov["noa-session"] = em + "|" + (acc.type === "biz" ? "biz" : "retail");
+  var SESS = { "noa-user": 1, "noa-session": 1 };
+  /* the customer's own keys, saved for them in manage mode */
+  var OWN = function (k) { return k === "noa-accounts" || k === "noa-orders" || ["noa-ws-orders|", "noa-chat|", "noa-chat|retail:", "noa-members|", "noa-deposit|", "noa-depsign|", "noa-rewards|", "noa-invites|"].some(function (p) { return k === p + em; }); };
+  var dirty = {}, tmr = 0, st = { n: 0, err: 0 };
+  function flush() { tmr = 0; var items = Object.keys(dirty).map(function (k) { return { k: k, v: g.call(LSo, k) }; }); dirty = {}; if (!items.length) { return; }
+    var x = new XMLHttpRequest(); x.open("POST", "api/api.php?a=put", true); x.setRequestHeader("Content-Type", "application/json");
+    x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText || "{}"); } catch (e) {} if (j && j.ok) { st.n++; st.err = 0; } else { st.err = 1; items.forEach(function (it) { dirty[it.k] = 1; }); } bar(true); };
+    x.onerror = function () { st.err = 1; items.forEach(function (it) { dirty[it.k] = 1; }); bar(true); };
+    x.__va = null; xs.call(x, JSON.stringify({ items: items })); }
+  function mark(k) { if (!man || !OWN(k)) { return; } dirty[k] = 1; if (!tmr) { tmr = setTimeout(flush, 700); } }
   P.getItem = function (k) { if (this === LSo) { if (Object.prototype.hasOwnProperty.call(ov, k)) { return ov[k]; } if (del[k]) { return null; } } return g.call(this, k); };
-  P.setItem = function (k, v) { if (this === LSo) { ov[k] = String(v); delete del[k]; return; } return s.call(this, k, v); };
-  P.removeItem = function (k) { if (this === LSo) { delete ov[k]; del[k] = 1; return; } return r.call(this, k); };
+  P.setItem = function (k, v) { if (this === LSo) { if (man && !SESS[k]) { s.call(this, k, v); mark(k); return; } ov[k] = String(v); delete del[k]; return; } return s.call(this, k, v); };
+  P.removeItem = function (k) { if (this === LSo) { if (man && !SESS[k]) { r.call(this, k); mark(k); return; } delete ov[k]; del[k] = 1; return; } return r.call(this, k); };
   var READ = { pub: 1, my: 1, all: 1, ping: 1, my_dlv: 1, ads_cfg: 1, cpush_key: 1 };
   function act(u) { var x = /api\.php\?a=([a-z_]+)/.exec(String(u || "")); return x ? x[1] : null; }
-  /* fresh data from the server (the admin session may read this customer's data), so the page shows what the customer sees now */
-  try { var xq = new XMLHttpRequest(); xq.open("POST", "api/api.php?a=my", false); xq.setRequestHeader("Content-Type", "application/json"); xq.send(JSON.stringify({ em: String(acc.email).toLowerCase(), tok: "", viewas: 1 }));
-    var jr = JSON.parse(xq.responseText || "{}"); if (jr && jr.ok && jr.keys) { for (var kk in jr.keys) { if (Object.prototype.hasOwnProperty.call(jr.keys, kk)) { ov[kk] = String(jr.keys[kk]); } } } } catch (e) {}
-  var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u); if (a && !READ[a]) { return Promise.resolve(new Response(JSON.stringify({ ok: false, err: "viewas" }), { headers: { "Content-Type": "application/json" } })); }
-    if (a === "my" && o && typeof o.body === "string") { try { var bb = JSON.parse(o.body); bb.viewas = 1; bb.em = String(acc.email).toLowerCase(); o = Object.assign({}, o, { body: JSON.stringify(bb) }); return of.call(this, u, o); } catch (e) {} }
-    return of.apply(this, arguments); };
   var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+  /* fresh data from the server (the admin session may read this customer's data), so the page shows what the customer sees now */
+  try { var xq = new XMLHttpRequest(); xq.open("POST", "api/api.php?a=my", false); xq.setRequestHeader("Content-Type", "application/json"); xq.send(JSON.stringify({ em: em, tok: "", viewas: 1 }));
+    var jr = JSON.parse(xq.responseText || "{}"); if (jr && jr.ok && jr.keys) { for (var kk in jr.keys) { if (Object.prototype.hasOwnProperty.call(jr.keys, kk)) { if (man) { s.call(LSo, kk, String(jr.keys[kk])); } else { ov[kk] = String(jr.keys[kk]); } } } } } catch (e) {}
+  var fake = function (o) { return Promise.resolve(new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } })); };
+  var of = window.fetch; window.fetch = function (u, o) { var a = act(u && u.url ? u.url : u);
+    if (man && a === "submit") { try { JSON.parse(o.body).items.forEach(function (it) { if (it && OWN(String(it.k || ""))) { mark(String(it.k)); } }); } catch (e) {} return fake({ ok: true, n: 1, viewas: 1 }); }
+    if (a && !READ[a]) { if (man && /^(pay_ct|pay_wso|pay_check|zelle_sent)$/.test(a)) { try { window.alert("Վճարումը կատարում է միայն հաճախորդը։ Պատվերը պահված է, վճարումը նշեք ադմինում կամ ուղարկեք հաշիվ։"); } catch (e) {} } return fake({ ok: false, err: "viewas" }); }
+    if (a === "my" && o && typeof o.body === "string") { try { var bb = JSON.parse(o.body); bb.viewas = 1; bb.em = em; o = Object.assign({}, o, { body: JSON.stringify(bb) }); return of.call(this, u, o); } catch (e) {} }
+    return of.apply(this, arguments); };
   XMLHttpRequest.prototype.open = function (mm, u) { this.__va = act(u); return xo.apply(this, arguments); };
-  XMLHttpRequest.prototype.send = function () { if (this.__va && !READ[this.__va]) { return; } return xs.apply(this, arguments); };
-  if (navigator.sendBeacon) { navigator.sendBeacon = function () { return true; }; }
+  XMLHttpRequest.prototype.send = function (body) { if (this.__va === "submit" && man) { try { JSON.parse(body).items.forEach(function (it) { if (it && OWN(String(it.k || ""))) { mark(String(it.k)); } }); } catch (e) {} return; } if (this.__va && !READ[this.__va]) { return; } return xs.apply(this, arguments); };
+  if (navigator.sendBeacon) { var sb0 = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function (u, d) { return /a=(ux|hit|e)\b/.test(String(u)) ? sb0(u, d) : true; }; }
   try { if (window.Notification) { Object.defineProperty(Notification, "requestPermission", { value: function () { return Promise.resolve("default"); } }); } } catch (e) {}
-  window.__nofaViewAs = key;
+  window.addEventListener("pagehide", function () { if (tmr) { clearTimeout(tmr); flush(); } });
+  window.__nofaViewAs = key; window.__nofaManage = man;
   var who = acc.biz || ((acc.first || "") + " " + (acc.last || "")).trim() || acc.email;
-  function bar() { if (document.getElementById("va-bar")) { return; } var b = document.createElement("div"); b.id = "va-bar";
-    b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100001;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#7A1F1F;color:#fff;padding:9px 12px 9px 16px;border-radius:999px;font:700 14px Manrope,'Noto Sans Armenian',system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)";
-    b.innerHTML = '<span>\ud83d\udc41 \u0534\u056b\u057f\u0578\u0582\u0574 \u0565\u0584 \u0578\u0580\u057a\u0565\u057d <u>' + String(who).replace(/[<>&"]/g, "") + '</u> \u00b7 \u0574\u056b\u0561\u0575\u0576 \u0564\u056b\u057f\u0578\u0582\u0574, \u0578\u0579\u056b\u0576\u0579 \u0579\u056b \u057a\u0561\u0570\u057e\u0578\u0582\u0574</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7A1F1F;font:800 13px inherit;font-family:inherit;padding:6px 14px;cursor:pointer">\u0553\u0561\u056f\u0565\u056c</button>';
-    b.querySelector("button").addEventListener("click", function () { try { sessionStorage.removeItem("nofa-viewas"); } catch (e) {} window.close(); setTimeout(function () { location.href = "Admin.dc.html"; }, 200); });
-    document.body.appendChild(b); }
-  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", bar); } else { bar(); } setInterval(bar, 2000);
+  function bar(upd) { var b = document.getElementById("va-bar"); if (b && !upd) { return; } if (!document.body) { return; }
+    if (!b) { b = document.createElement("div"); b.id = "va-bar"; b.setAttribute("role", "status"); document.body.appendChild(b); }
+    b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100001;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:" + (man ? (st.err ? "#8A4B00" : "#1D5545") : "#7A1F1F") + ";color:#fff;padding:8px 10px 8px 16px;border-radius:999px;font:700 14px Manrope,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)";
+    var nm = String(who).replace(/[<>&"]/g, "");
+    b.innerHTML = '<span>' + (man ? '\u270f\ufe0f \u053f\u0561\u057c\u0561\u057e\u0561\u0580\u0578\u0582\u0574 \u0565\u0584 <u>' + nm + '</u>-\u056b \u0567\u057b\u0568 \u00b7 ' + (st.err ? '\u26a0\ufe0f \u0579\u0570\u0561\u057b\u0578\u0572\u057e\u0565\u0581 \u057a\u0561\u0570\u0565\u056c, \u0576\u0578\u0580\u056b\u0581 \u056f\u0583\u0578\u0580\u0571\u056b' : (st.n ? '\u2713 \u057a\u0561\u0570\u057e\u0561\u056e \u0567' : '\u0583\u0578\u0583\u0578\u056d\u0578\u0582\u0569\u0575\u0578\u0582\u0576\u0576\u0565\u0580\u0568 \u057a\u0561\u0570\u057e\u0578\u0582\u0574 \u0565\u0576')) : '\ud83d\udc41 \u0534\u056b\u057f\u0578\u0582\u0574 \u0565\u0584 \u0578\u0580\u057a\u0565\u057d <u>' + nm + '</u> \u00b7 \u0574\u056b\u0561\u0575\u0576 \u0564\u056b\u057f\u0578\u0582\u0574') + '</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#133B30;font:800 13px inherit;font-family:inherit;padding:6px 14px;cursor:pointer">\u0553\u0561\u056f\u0565\u056c</button>';
+    b.querySelector("button").addEventListener("click", function () { if (tmr) { clearTimeout(tmr); flush(); } try { sessionStorage.removeItem("nofa-viewas"); sessionStorage.removeItem("nofa-va-m"); } catch (e) {} setTimeout(function () { window.close(); setTimeout(function () { location.href = "Admin.dc.html"; }, 200); }, man ? 600 : 0); }); }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", function () { bar(); }); } else { bar(); } setInterval(function () { bar(); }, 2000);
 })();</script>
 <script id="nofa-alert">(function(){var W=window,TT=W.NOFA_DLG_TITLE||"Nectar of Armenia",NC=W.confirm.bind(W),NP=W.prompt.bind(W);
 var top=null;try{if(W.top!==W&&W.top.nofaDlg){top=W.top;}}catch(e){}
