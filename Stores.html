@@ -95,7 +95,7 @@ function load(){api("apri_pr").then(function(j){if(!j||!j.ok){ERR=j&&j.err==="au
 function joined(){var C=clients(),used={},out=[];
   (ROWS||[]).forEach(function(r){var c=crmOf(r),cl=null;if(c.acct&&C[c.acct]){cl=C[c.acct];}else{var n=nrm(r.data.name);if(n){Object.keys(C).some(function(em){if(!used[em]&&nrm(C[em].name)===n){cl=C[em];return true;}return false;});}}
     if(cl)used[cl.em]=1;out.push({r:r,c:c,cl:cl});});
-  Object.keys(C).forEach(function(em){if(used[em])return;var cl=C[em];out.push({r:null,c:{stage:cl.o?"client":"lead",who:"",tel:cl.phone,next:"",nextAt:"",note:"",acct:em,pri:true},cl:cl});});
+  Object.keys(C).forEach(function(em){if(used[em]||/demo|app review|test/i.test(C[em].name+" "+em))return;var cl=C[em];out.push({r:null,c:{stage:cl.o?"client":"lead",who:"",tel:cl.phone,next:"",nextAt:"",note:"",acct:em,pri:true},cl:cl});});
   return out;}
 function draw(){var all=joined(),cnt={};STG.forEach(function(s){cnt[s[0]]=0;});all.forEach(function(x){cnt[x.c.stage]=(cnt[x.c.stage]||0)+1;});
   document.getElementById("pipe").innerHTML='<button type="button" data-st="" aria-pressed="'+(F.st==="")+'"><b>'+all.length+'</b><span>Բոլորը</span></button>'+STG.map(function(s){return '<button type="button" data-st="'+s[0]+'" aria-pressed="'+(F.st===s[0])+'"><b>'+cnt[s[0]]+'</b><span>'+s[1]+'</span></button>';}).join("");
