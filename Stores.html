@@ -24,7 +24,7 @@ h1{font-family:'Noto Serif Armenian',Georgia,serif;font-weight:600;color:#1D5545
 .rw .c{font-size:13px;color:#4A5650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rw .num{font-variant-numeric:tabular-nums}
 .rw .chev{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;color:#1D5545}.rw .chev:focus-visible{outline:3px solid #1D5545}.st.open .chev{transform:rotate(180deg)}
 .lh{display:grid;grid-template-columns:36px minmax(0,2fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 28px;gap:8px;padding:8px 10px;background:#F4EFE3;font-size:12px;font-weight:700;color:#3E4A44}
-.det{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px 16px;padding:4px 14px 14px 54px}
+.det[hidden]{display:none!important}.det{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px 16px;padding:4px 14px 14px 54px}
 @media(max-width:720px){.det{grid-template-columns:1fr;padding-left:14px}.lh{display:none}.rw{grid-template-columns:36px minmax(0,1fr) auto 28px}.rw .hm{display:none}}
 .cities{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:10px;scrollbar-width:thin}
 .cities button{flex:0 0 auto;min-height:36px;padding:0 12px;border:1.5px solid #E4DCC8;border-radius:999px;background:#fff;font:600 13px inherit;color:#1E2A24;cursor:pointer;white-space:nowrap}
@@ -81,12 +81,13 @@ h1{font-family:'Noto Serif Armenian',Georgia,serif;font-weight:600;color:#1D5545
 var STG=[["lead","Պոտենցիալ"],["contact","Կապ ենք հաստատել"],["talks","Բանակցություններ"],["trial","Փորձնական պատվեր"],["client","Ապրանք ենք տալիս"],["paused","Դադար"],["no","Հրաժարվել է"]];
 var SL={};STG.forEach(function(x){SL[x[0]]=x[1];});
 var SC={lead:"#8A968F",contact:"#2E6FC4",talks:"#D98A00",trial:"#7C3FC0",client:"#1E8A4F",paused:"#6B6B6B",no:"#C0392B"},OPEN={};
-function cityOf(x){var d=x.r?x.r.data:{};if(d.city)return String(d.city).trim();var a=String(d.addr||(x.cl&&x.cl.addr)||"").split(",");return a.length>2?a[a.length-2].trim().replace(/\s*CA.*$/,""):(a.length>1?a[1].trim().replace(/\s*CA.*$/,""):"");}
+function cityOf(x){var d=x.r?x.r.data:{};if(d.city)return String(d.city).trim();var ad=String(d.addr||(x.cl&&x.cl.addr)||""),g=GEO[ad];if(g&&g.city)return g.city;
+  var p=ad.split(",").map(function(t){return t.trim().replace(/\s*\b(CA|California)\b.*$/i,"").trim();}).filter(function(t,i){return i>0&&t&&!/\d/.test(t)&&!/^(unit|suite|ste|apt|#)/i.test(t);});return p.length?p[p.length-1]:"";}
 function addrOf(x){var d=x.r?x.r.data:{};return d.addr||(x.cl&&x.cl.addr)||"";}
 var GEO={};try{GEO=JSON.parse(localStorage.getItem("noa-geo")||"{}")||{};}catch(e){}
 function geocode(q){if(GEO[q]!==undefined)return Promise.resolve(GEO[q]);
-  return fetch("https://photon.komoot.io/api/?limit=1&lat=34.15&lon=-118.25&q="+encodeURIComponent(q)).then(function(r){return r.json();}).then(function(j){var f=(j.features||[])[0];var v=f?{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],city:(f.properties||{}).city||""}:null;GEO[q]=v;try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}return v;}).catch(function(){return null;});}
-var MAP=null,LAY=null,MK={},FIT="";
+  return fetch("https://photon.komoot.io/api/?limit=1&lat=34.15&lon=-118.25&q="+encodeURIComponent(q)).then(function(r){return r.json();}).then(function(j){var f=(j.features||[])[0];NEWG=1;var v=f?{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],city:(f.properties||{}).city||""}:null;GEO[q]=v;try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}return v;}).catch(function(){return null;});}
+var MAP=null,LAY=null,MK={},FIT="",NEWG=0;
 function mapInit(){if(MAP||typeof L==="undefined")return !!MAP;var el=document.getElementById("map");
   MAP=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView([34.15,-118.25],10);
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, OpenStreetMap"}).addTo(MAP);
@@ -102,7 +103,7 @@ function mapDraw(L0){if(!mapInit())return;LAY.clearLayers();MK={};var pts=[],tod
          .bindTooltip(esc(nm)+" · "+esc(SL[x.c.stage]),{direction:"top"})
          .bindPopup('<div class="pop"><b>'+esc(nm)+'</b><br>'+esc(SL[x.c.stage])+'<br>'+esc(a)+(x.cl&&x.cl.o?'<br>🧾 '+x.cl.o+' պատվեր · '+money(x.cl.rev):'')+'<br><button type="button" data-goto="'+esc(id)+'">Բացել տողը</button></div>');}else{miss++;}
       if(done===todo.length){gst.textContent=pts.length+" խանութ քարտեզում"+(miss?" · "+miss+" հասցե չգտնվեց":"")+(L0.length>todo.length?" · "+(L0.length-todo.length)+" առանց հասցեի":"");
-        if(FIT!==key&&pts.length){FIT=key;MAP.fitBounds(pts,{padding:[30,30],maxZoom:14});}}});});
+        if(FIT!==key&&pts.length){FIT=key;MAP.fitBounds(pts,{padding:[30,30],maxZoom:14});}if(NEWG){NEWG=0;draw();}}});});
   setTimeout(function(){MAP.invalidateSize();},50);}
 var ROWS=null,ERR="",F={st:"",q:"",city:"",pri:false},SAVE={};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
