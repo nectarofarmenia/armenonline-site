@@ -2961,5 +2961,6 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
     return c; }
   function mount() { if (document.getElementById("st-sms")) { return; } var f = document.querySelector("footer"); if (!f || !f.parentNode) { return; } var c = build(); if (c) { f.parentNode.insertBefore(c, f); } }
   setInterval(mount, 1500); document.addEventListener("DOMContentLoaded", mount); })();</script>
+<script src="nav-order.js?v=dec18a" defer></script>
 </body>
 </html>
