@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hy"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js" defer></script>
+<title>Nectar of Armenia — Խանութներ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js" defer></script><script src="mk-leaflet.js?v=2" defer></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#F7F3EA;font:14.5px/1.45 Manrope,'Noto Sans Armenian',system-ui,sans-serif;color:#1E2A24}
 .wrap{max-width:1180px;margin:0 auto;padding:18px}html.emb .wrap{padding:0 0 10px}
@@ -229,7 +229,7 @@ document.getElementById("newF").onsubmit=function(e){e.preventDefault();var n=do
   var id="p"+slug(n+"-"+(a||ci));var data={name:n,addr:a,city:ci,status:"",note:"",src:"admin",crm:{stage:document.getElementById("nS").value,who:document.getElementById("nW").value.trim(),pri:true,log:[{at:new Date().toISOString(),t:"Ավելացվեց ադմինից"}]}};
   m.textContent="Պահվում է…";api("apri_pr_put",{id:id,data:data}).then(function(j){if(!j||!j.ok){m.textContent="⚠ Չպահվեց";return;}ROWS.push({id:id,data:data});m.textContent="";document.getElementById("newF").reset();document.getElementById("newF").classList.remove("on");draw();}).catch(function(){m.textContent="⚠ Կապ չկա";});};
 var lastH=0;function post(){if(!/emb/.test(document.documentElement.className))return;var h=Math.ceil(document.querySelector(".wrap").getBoundingClientRect().bottom+window.scrollY);if(Math.abs(h-lastH)>4){lastH=h;try{parent.postMessage({nofaH:h,page:"Stores.html"},"*");}catch(x){}}}
-if(/emb/.test(document.documentElement.className)){document.documentElement.style.overflow="hidden";setInterval(post,500);window.addEventListener("wheel",function(e){if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;e.preventDefault();var k=e.deltaMode===1?32:(e.deltaMode===2?600:1);try{parent.postMessage({nofaWheel:e.deltaY*k},"*");}catch(x){}},{passive:false});}
+if(/emb/.test(document.documentElement.className)){document.documentElement.style.overflow="hidden";setInterval(post,500);window.nofaWheelOut=function(e){if(Math.abs(e.deltaY)<=Math.abs(e.deltaX)){return;}e.preventDefault();var k=e.deltaMode===1?32:(e.deltaMode===2?600:1);try{parent.postMessage({nofaWheel:e.deltaY*k},"*");}catch(x){}};window.addEventListener("wheel",function(e){window.nofaWheelOut(e);},{passive:false});}
 draw();load();window.addEventListener("load",function(){if(ROWS)draw();});
 })();
 </script>

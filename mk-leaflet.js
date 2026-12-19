@@ -48,6 +48,22 @@
         document.head.appendChild(s);
       }
       if (getComputedStyle(el).position === "static") { el.style.position = "relative"; }
+      // Calm zoom (Armen 2026-12-19: zoom was too sensitive). Plain scroll over the map scrolls the page;
+      // pinch or ⌘/Ctrl + scroll zooms slowly around the pointer; the + / − buttons still work.
+      var self = this;
+      window.addEventListener("wheel", function (e) {
+        if (!el.contains(e.target)) { return; }
+        e.stopPropagation();
+        if (!(e.ctrlKey || e.metaKey)) { if (typeof window.nofaWheelOut === "function") { window.nofaWheelOut(e); } return; }
+        e.preventDefault();
+        var dy = e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1)); dy = Math.max(-40, Math.min(40, dy));
+        var f = Math.exp(dy * (e.ctrlKey && !e.metaKey ? 0.012 : 0.004)), r = self._mk.region, c = r.center, p = c;
+        try { p = self._mk.convertPointOnPageToCoordinate(new DOMPoint(e.pageX, e.pageY)); } catch (x) { p = c; }
+        var la = r.span.latitudeDelta * f, lo = r.span.longitudeDelta * f;
+        if (la < 0.002 || la > 60) { return; }
+        var nc = new mk.Coordinate(p.latitude + (c.latitude - p.latitude) * f, p.longitude + (c.longitude - p.longitude) * f);
+        self._mk.region = new mk.CoordinateRegion(nc, new mk.CoordinateSpan(la, lo));
+      }, { passive: false, capture: true });
     }
     Map.prototype._h = function () { return this._el.clientHeight || 500; };
     Map.prototype._w = function () { return this._el.clientWidth || 800; };
