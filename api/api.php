@@ -282,6 +282,7 @@ function ws_inv_ensure($db) {
       $od = $day($o['at'] ?? ($o['date'] ?? '')); if ($od === '' || strcmp($od, '2026-12-15') < 0) { continue; } // only new orders: older test orders stay as they were
       if (isset($byOrd[$no])) { $i = $byOrd[$no]; $v = $IV['list'][$i];
         if (in_array($ap, ['cancelled', 'rejected'], true) && !empty($v['wsno']) && !in_array((string) ($v['st'] ?? ''), ['void', 'paid'], true)) { $IV['list'][$i]['st'] = 'void'; $IV['list'][$i]['log'][] = [gmdate('c'), 'Չեղարկվեց՝ պատվերը չեղարկվել է']; $ch++; }
+        elseif (!empty($v['wsno']) && !empty($o['dep']) && empty($o['paid']) && empty($v['dep']) && !in_array((string) ($v['st'] ?? ''), ['void', 'paid'], true)) { $IV['list'][$i]['dep'] = 1; $IV['list'][$i]['log'][] = [gmdate('c'), 'Դեպոզիտ (consignment)՝ պատվերը նշվել է որպես դեպոզիտ']; $ch++; } // 2026-12-18: a deposit order's invoice is not due
         elseif (!empty($v['wsno']) && !empty($o['paid']) && ($v['st'] ?? '') === 'sent') { $tot = 0; foreach ((array) $v['lines'] as $l) { $tot += (float) ($l['q'] ?? 0) * (float) ($l['pr'] ?? 0); } $IV['list'][$i]['st'] = 'paid'; $IV['list'][$i]['paid'] = ['d' => $day($o['paidAt'] ?? '') ?: gmdate('Y-m-d'), 'm' => $PM[strtolower((string) ($o['pm'] ?? ''))] ?? (string) ($o['pm'] ?? ''), 'amt' => round($tot, 2)]; $IV['list'][$i]['log'][] = [gmdate('c'), 'Վճարված՝ խանութի էջից']; $ch++; }
         continue; }
       if ($ap !== 'approved' || !empty($o['await'])) { continue; }
@@ -303,7 +304,7 @@ function ws_inv_ensure($db) {
       $v = ['id' => 'inv' . base_convert((string) now_ms(), 10, 36) . random_int(100, 999), 'no' => str_pad((string) ($mx + 1), 4, '0', STR_PAD_LEFT), 'ck' => $ck,
         'c' => ['n' => $cn, 't' => 'w', 'a' => (string) ($pf['addr'] ?? ($acc['addr'] ?? '')), 'e' => (string) ($pf['email'] ?? ($acc['invEmail'] ?? ($acc['email'] ?? ''))), 'p' => (string) ($pf['phone'] ?? ($acc['phone'] ?? ''))],
         'd' => $d, 'du' => $du, 'terms' => 7, 'lang' => 'en', 'pt' => 'w', 'lines' => $lines, 'disc' => 0, 'tax' => 0, 'ship' => 0, 'note' => '', 'st' => !empty($o['paid']) ? 'paid' : 'sent',
-        'ord' => [$no], 'wsno' => $no, 'created' => gmdate('c'), 'auto' => 1, 'log' => [[gmdate('c'), 'Ստեղծվեց ավտոմատ՝ խանութի էջի պատվերից ' . $no]]];
+        'ord' => [$no], 'wsno' => $no, 'created' => gmdate('c'), 'auto' => 1, 'dep' => !empty($o['dep']) && empty($o['paid']) ? 1 : 0, 'log' => [[gmdate('c'), 'Ստեղծվեց ավտոմատ՝ խանութի էջի պատվերից ' . $no]]];
       if (!empty($o['paid'])) { $tot = 0; foreach ($lines as $l) { $tot += $l['q'] * $l['pr']; } $v['paid'] = ['d' => $day($o['paidAt'] ?? '') ?: $d, 'm' => $PM[strtolower((string) ($o['pm'] ?? ''))] ?? (string) ($o['pm'] ?? ''), 'amt' => round($tot, 2)]; }
       $IV['list'][] = $v; $byOrd[$no] = count($IV['list']) - 1; $made[] = $cn . ' #' . $v['no']; $ch++; } }
   if ($ch) { $new = json_encode($IV, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); kv_hist($db, 'noa-inv2', $new); kv_put($db, 'noa-inv2', $new);
