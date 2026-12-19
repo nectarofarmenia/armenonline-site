@@ -1419,10 +1419,10 @@ var page=(location.pathname.split("/").pop()||"");var isP=/^PartnerAccount/.test
 if(/[?&]embed=1/.test(location.search)){return;}
 function L(){try{var l=localStorage.getItem("noa-lang")||"hy";return ({hy:1,en:1,ru:1,es:1})[l]?l:"en";}catch(e){return "hy";}}
 function U(){try{return JSON.parse(localStorage.getItem("noa-user")||"null");}catch(e){return null;}}
-var T={hy:{tab:"Մեր մանրածախ գնացուցակը",sh:"Գնացուցակ",h:"Մանրածախ գնացուցակ",s:"Ապրանքներ, գներ և առաքման պայմաններ",pdf:"PDF",png:"Նկար",cl:"Փակել"},
-       en:{tab:"Our retail price list",sh:"Prices",h:"Retail price list",s:"Products, prices and delivery terms",pdf:"PDF",png:"Image",cl:"Close"},
-       ru:{tab:"Наш розничный прайс",sh:"Прайс",h:"Розничный прайс",s:"Товары, цены и условия доставки",pdf:"PDF",png:"Картинка",cl:"Закрыть"},
-       es:{tab:"Nuestros precios al detalle",sh:"Precios",h:"Lista de precios al detalle",s:"Productos, precios y condiciones de entrega",pdf:"PDF",png:"Imagen",cl:"Cerrar"}};
+var T={hy:{tab:"Մեր մանրածախ գնացուցակը",sh:"Գնացուցակ",h:"Մանրածախ գնացուցակ",s:"Ապրանքներ, գներ և առաքման պայմաններ",pdf:"PDF",png:"Նկար",cl:"Փակել",shr:"Կիսվել",cp:"Հղումը պատճենվեց"},
+       en:{tab:"Our retail price list",sh:"Prices",h:"Retail price list",s:"Products, prices and delivery terms",pdf:"PDF",png:"Image",cl:"Close",shr:"Share",cp:"Link copied"},
+       ru:{tab:"Наш розничный прайс",sh:"Прайс",h:"Розничный прайс",s:"Товары, цены и условия доставки",pdf:"PDF",png:"Картинка",cl:"Закрыть",shr:"Поделиться",cp:"Ссылка скопирована"},
+       es:{tab:"Nuestros precios al detalle",sh:"Precios",h:"Lista de precios al detalle",s:"Productos, precios y condiciones de entrega",pdf:"PDF",png:"Imagen",cl:"Cerrar",shr:"Compartir",cp:"Enlace copiado"}};
 var ZL={hy:["Մեծացնել","Փոքրացնել"],en:["Zoom in","Zoom out"],ru:["Увеличить","Уменьшить"],es:["Ampliar","Reducir"]};var z=1;
 var cur=L();
 function src(l,ext){return "offer/NofA_Retail_Offer_"+l.toUpperCase()+"."+ext+"?v=dec18e";}
@@ -1433,7 +1433,7 @@ var pn=document.createElement("div");pn.className="of-pn";pn.setAttribute("role"
 function draw(){var t=T[cur];
   tab.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'+'<span class="of-f">'+t.tab+'</span><span class="of-s">'+t.sh+'</span>'+(seen()?'':'<span class="of-dot" aria-hidden="true"></span>')+' <span aria-hidden="true">▲</span>';
   pn.setAttribute("aria-label",t.h);
-  pn.innerHTML='<div class="of-hd"><div><b>'+t.h+'</b><small>'+t.s+'</small></div><div class="of-ac"><div class="of-lg"><button type="button" data-l="hy" class="'+(cur==="hy"?"on":"")+'">ՀԱՅ</button><button type="button" data-l="en" class="'+(cur==="en"?"on":"")+'">EN</button><button type="button" data-l="ru" class="'+(cur==="ru"?"on":"")+'">РУ</button><button type="button" data-l="es" class="'+(cur==="es"?"on":"")+'">ES</button></div><div class="of-zm"><button type="button" data-z="-1" aria-label="'+ZL[cur][1]+'">−</button><button type="button" data-z="1" aria-label="'+ZL[cur][0]+'">+</button></div><a class="of-bt" href="'+src(cur,"pdf")+'" download>'+DL+t.pdf+'</a><a class="of-bt" href="'+src(cur,"jpg")+'" download>'+DL+t.png+'</a><a class="of-bt of-buy" href="'+(/^(Main\.dc\.html|index\.html)?$/.test(page)?"#shop":"Main.dc.html#shop")+'">🛒 '+({hy:"Գնել հիմա",en:"Buy now",ru:"Купить",es:"Comprar"})[cur]+'</a><button type="button" class="of-x" aria-label="'+t.cl+'">✕</button></div></div><div class="of-bd">'+(pn.classList.contains("on")?'<img src="'+src(cur,"webp")+'" alt="'+t.h+'" decoding="async">':'')+'</div>';z=1;}
+  pn.innerHTML='<div class="of-hd"><div><b>'+t.h+'</b><small>'+t.s+'</small></div><div class="of-ac"><div class="of-lg"><button type="button" data-l="hy" class="'+(cur==="hy"?"on":"")+'">ՀԱՅ</button><button type="button" data-l="en" class="'+(cur==="en"?"on":"")+'">EN</button><button type="button" data-l="ru" class="'+(cur==="ru"?"on":"")+'">РУ</button><button type="button" data-l="es" class="'+(cur==="es"?"on":"")+'">ES</button></div><div class="of-zm"><button type="button" data-z="-1" aria-label="'+ZL[cur][1]+'">−</button><button type="button" data-z="1" aria-label="'+ZL[cur][0]+'">+</button></div><a class="of-bt" href="'+src(cur,"pdf")+'" download>'+DL+t.pdf+'</a><a class="of-bt" href="'+src(cur,"jpg")+'" download>'+DL+t.png+'</a><button type="button" class="of-bt of-sh">'+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>'+t.shr+'</button><a class="of-bt of-buy" href="'+(/^(Main\.dc\.html|index\.html)?$/.test(page)?"#shop":"Main.dc.html#shop")+'">🛒 '+({hy:"Գնել հիմա",en:"Buy now",ru:"Купить",es:"Comprar"})[cur]+'</a><button type="button" class="of-x" aria-label="'+t.cl+'">✕</button></div></div><div class="of-bd">'+(pn.classList.contains("on")?'<img src="'+src(cur,"webp")+'" alt="'+t.h+'" decoding="async">':'')+'</div>';z=1;}
 function zoom(n,cx,cy){var bd=pn.querySelector(".of-bd"),im=bd&&bd.querySelector("img");if(!im){return;}var nz=Math.max(1,Math.min(3,Math.round(n*100)/100));if(nz===z){return;}
   if(z===1){im.dataset.w=im.getBoundingClientRect().width;}var w=+im.dataset.w||im.clientWidth;var r=bd.getBoundingClientRect();if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2;}
   var fx=(bd.scrollLeft+cx-r.left)/(bd.scrollWidth||1),fy=(bd.scrollTop+cy-r.top)/(bd.scrollHeight||1);z=nz;
@@ -1441,10 +1441,18 @@ function zoom(n,cx,cy){var bd=pn.querySelector(".of-bd"),im=bd&&bd.querySelector
   bd.scrollLeft=fx*bd.scrollWidth-(cx-r.left);bd.scrollTop=fy*bd.scrollHeight-(cy-r.top);}
 function key(){var u=U();return "noa-roffer-seen|"+((u&&u.email)||"guest").toLowerCase();}
 function seen(){try{return !!localStorage.getItem(key());}catch(e){return true;}}
-function open(){draw();ov.classList.add("on");pn.classList.add("on");try{localStorage.setItem(key(),"1");}catch(e){}draw();var x=pn.querySelector(".of-x");if(x){x.focus();}}
+/* Share (Armen 2026-12-19: «so I can share it with a customer»): the picture itself through the phone's share sheet
+   (WhatsApp, Messages, Mail…); the file is fetched ahead so the share starts right on the tap (iPhone needs that). Else the link. */
+var FILES={};function pre(l){if(FILES[l]||!window.fetch){return;}FILES[l]="…";fetch(src(l,"jpg")).then(function(r){return r.blob();}).then(function(b){FILES[l]=new File([b],src(l,"jpg").split("/").pop().split("?")[0],{type:"image/jpeg"});}).catch(function(){FILES[l]=null;});}
+function share(btn){var t=T[cur],url=location.origin+"/"+src(cur,"pdf"),f=FILES[cur],txt="Nectar of Armenia · "+t.h+" · nectarofarmenia.com";
+  if(f&&f!=="…"&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:t.h,text:txt}).catch(function(){});return;}
+  if(navigator.share){navigator.share({title:t.h,text:txt,url:url}).catch(function(){});return;}
+  var done=function(){var o=btn.innerHTML;btn.textContent="✓ "+t.cp;setTimeout(function(){btn.innerHTML=o;},1800);};
+  if(navigator.clipboard){navigator.clipboard.writeText(url).then(done,function(){prompt(t.cp,url);});}else{prompt(t.cp,url);}}
+function open(){pre(cur);draw();ov.classList.add("on");pn.classList.add("on");try{localStorage.setItem(key(),"1");}catch(e){}draw();var x=pn.querySelector(".of-x");if(x){x.focus();}}
 function close(){ov.classList.remove("on");pn.classList.remove("on");draw();}
 tab.addEventListener("click",open);ov.addEventListener("click",close);
-pn.addEventListener("click",function(e){if(e.target.closest(".of-buy")){close();return;}var b=e.target.closest("[data-l]");if(b){cur=b.getAttribute("data-l");draw();return;}if(e.target.closest(".of-x")){close();return;}var zb=e.target.closest("[data-z]");if(zb){zoom(z+(+zb.getAttribute("data-z"))*0.5);return;}
+pn.addEventListener("click",function(e){if(e.target.closest(".of-buy")){close();return;}var b=e.target.closest("[data-l]");if(b){cur=b.getAttribute("data-l");pre(cur);draw();return;}if(e.target.closest(".of-x")){close();return;}if(e.target.closest(".of-sh")){share(e.target.closest(".of-sh"));return;}var zb=e.target.closest("[data-z]");if(zb){zoom(z+(+zb.getAttribute("data-z"))*0.5);return;}
   if(e.target.tagName==="IMG"&&e.target.closest(".of-bd")&&!pn.__drag){zoom(z>1?1:2,e.clientX,e.clientY);}});
 pn.addEventListener("wheel",function(e){if(!e.ctrlKey||!e.target.closest(".of-bd")){return;}e.preventDefault();zoom(z*(1-e.deltaY*0.01),e.clientX,e.clientY);},{passive:false});
 (function(){var d=null;pn.addEventListener("pointerdown",function(e){var bd=e.target.closest(".of-bd");if(!bd||z===1||e.pointerType!=="mouse"){return;}d={x:e.clientX,y:e.clientY,l:bd.scrollLeft,t:bd.scrollTop,bd:bd,m:0};pn.__drag=false;});
