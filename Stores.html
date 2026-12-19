@@ -97,9 +97,9 @@ var LL=null,MKW=1;(function(){function leaf(){if(MKW){MKW=0;if(ROWS)draw();}}set
     .then(function(){mapkit.init({language:"en",authorizationCallback:function(d){if(first){var x=first;first="";d(x);}else{fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(k){d(k.token||"");},function(){d("");});}}});
       if(!MKW||!window.nofaMKL)throw 0;LL=window.nofaMKL(mapkit);MKW=0;document.documentElement.classList.add("apple-map");if(ROWS)draw();});}).catch(leaf);})();
 /* Apple finds the store itself (name + address) — the street-range guess can be km off (Armen 2026-12-19, Armen Market) */
-var FIXDONE=0;function appleFix(){if(FIXDONE||!window.mapkit||!mapkit.Search||!ROWS||!SEENALL)return;FIXDONE=1;var list=joined().filter(function(x){var a=addrOf(x);return a&&!(GEO[a]&&GEO[a].src==="apple");}),out={},i=0;
+var FIXING=0,TRIED={};function appleFix(){if(FIXING||!window.mapkit||!mapkit.Search||!ROWS||!ROWS.length||!SEENALL)return;var list=joined().filter(function(x){var a=addrOf(x);return a&&!TRIED[a]&&!(GEO[a]&&GEO[a].src==="apple");}),out={},i=0;if(!list.length)return;FIXING=1;list.forEach(function(x){TRIED[addrOf(x)]=1;});
   function num(t){var m=String(t).match(/^\s*(\d+)/);return m?m[1]:"";}
-  function next(){if(i>=list.length){var k=Object.keys(out);if(!k.length)return;api("geo_put",{g:out}).then(function(){k.forEach(function(a){GEO[a]=out[a];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}draw();});return;}
+  function next(){if(i>=list.length){var k=Object.keys(out);FIXING=0;if(!k.length)return;api("geo_put",{g:out}).then(function(){k.forEach(function(a){GEO[a]=out[a];});try{localStorage.setItem("noa-geo",JSON.stringify(GEO));}catch(e){}draw();});return;}
     var x=list[i++],a=addrOf(x),nm=x.r?x.r.data.name:x.cl.name,n=num(a);
     new mapkit.Search({region:new mapkit.CoordinateRegion(new mapkit.Coordinate(34.15,-118.3),new mapkit.CoordinateSpan(1.2,1.6))}).search(nm+", "+a,function(e,d){var p=null;
       if(!e&&d&&d.places){d.places.some(function(z){if(n&&num(z.formattedAddress)===n){p=z;return true;}return false;});}
