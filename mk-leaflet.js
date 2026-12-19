@@ -1,0 +1,90 @@
+/* Apple Maps (MapKit JS) with the small part of the Leaflet API our admin maps use:
+   L.map / setView / fitBounds / setZoom / getZoom / invalidateSize / getContainer,
+   L.circleMarker(...).addTo().bindTooltip().bindPopup(), L.layerGroup().clearLayers(),
+   L.control(...) custom controls, L.DomUtil.create, L.DomEvent.disableClickPropagation.
+   Tile layers, zoom/scale/layer controls are no-ops: Apple Maps has its own (zoom, map type, scale).
+   Usage: nofaMKL(mapkit) returns an object to pass where the page expects L. */
+(function () {
+  window.nofaMKL = function (mk) {
+    var R = 6378137, MPP0 = 156543.03392;
+    function C(ll) { return new mk.Coordinate(ll[0], ll[1]); }
+    function noop() { return { addTo: function () { return this; } }; }
+
+    function Group() { this.items = []; this.map = null; }
+    Group.prototype.addTo = function (m) { this.map = m; var s = this; this.items.forEach(function (a) { m._mk.addAnnotation(a._a); }); return this; };
+    Group.prototype.clearLayers = function () { var m = this.map; this.items.forEach(function (a) { if (m) { m._mk.removeAnnotation(a._a); } }); this.items = []; return this; };
+    Group.prototype._add = function (mark) { this.items.push(mark); if (this.map) { this.map._mk.addAnnotation(mark._a); } };
+
+    function Dot(ll, o) {
+      o = o || {}; var r = o.radius || 8, w = o.weight == null ? 2 : o.weight;
+      var d = document.createElement("div");
+      d.style.cssText = "width:" + 2 * r + "px;height:" + 2 * r + "px;border-radius:50%;box-sizing:border-box;cursor:pointer;" +
+        "background:" + (o.fillColor || "#1D5545") + ";opacity:" + (o.fillOpacity == null ? 1 : Math.max(o.fillOpacity, .85)) + ";" +
+        "border:" + w + "px solid " + (o.color || "#fff") + ";box-shadow:0 1px 3px rgba(0,0,0,.25)";
+      var self = this; this._pop = ""; this._tip = "";
+      this._a = new mk.Annotation(C(ll), function () { return d; }, {
+        anchorOffset: new DOMPoint(0, r), size: { width: 2 * r, height: 2 * r },
+        calloutEnabled: true,
+        callout: { calloutElementForAnnotation: function () { var c = document.createElement("div"); c.className = "mk-pop"; c.innerHTML = self._pop || self._tip; return c; } }
+      });
+      d.addEventListener("mouseenter", function () { if (self._tip && matchMedia("(hover:hover)").matches) { self._a.selected = true; } });
+    }
+    Dot.prototype.addTo = function (t) { if (t instanceof Group) { t._add(this); } else if (t && t._mk) { t._mk.addAnnotation(this._a); } return this; };
+    Dot.prototype.bindPopup = function (h) { this._pop = h; return this; };
+    Dot.prototype.bindTooltip = function (h) { this._tip = h; return this; };
+
+    function Map(id, o) {
+      var el = typeof id === "string" ? document.getElementById(id) : id;
+      this._el = el;
+      this._mk = new mk.Map(el, {
+        showsZoomControl: true, showsMapTypeControl: true, showsCompass: mk.FeatureVisibility.Adaptive,
+        showsScale: mk.FeatureVisibility.Adaptive, isRotationEnabled: false, colorScheme: mk.Map.ColorSchemes.Light
+      });
+      if (!document.getElementById("mk-css")) {
+        var s = document.createElement("style"); s.id = "mk-css";
+        s.textContent = ".mk-pop{background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:300px;font-size:13px;line-height:1.5;color:#1E2A24}" +
+          ".mk-ctl{position:absolute;z-index:5;display:flex;flex-direction:column;gap:6px}.mk-ctl.topright{top:100px;right:10px}.mk-ctl.topleft{top:10px;left:10px}" +
+          ".mk-ctl a{display:block;width:36px;height:36px;line-height:36px;text-align:center;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2);color:#1E2A24;text-decoration:none}";
+        document.head.appendChild(s);
+      }
+      if (getComputedStyle(el).position === "static") { el.style.position = "relative"; }
+    }
+    Map.prototype._h = function () { return this._el.clientHeight || 500; };
+    Map.prototype._w = function () { return this._el.clientWidth || 800; };
+    Map.prototype.setView = function (ll, z) {
+      var mpp = MPP0 * Math.cos(ll[0] * Math.PI / 180) / Math.pow(2, z);
+      var dLa = mpp * this._h() / 111320, dLo = mpp * this._w() / (111320 * Math.cos(ll[0] * Math.PI / 180));
+      this._mk.region = new mk.CoordinateRegion(C(ll), new mk.CoordinateSpan(dLa, dLo)); return this;
+    };
+    Map.prototype.getZoom = function () {
+      var r = this._mk.region, la = r.center.latitude;
+      return Math.log2(MPP0 * Math.cos(la * Math.PI / 180) * this._h() / (r.span.latitudeDelta * 111320));
+    };
+    Map.prototype.setZoom = function (z) { var c = this._mk.region.center; return this.setView([c.latitude, c.longitude], z); };
+    Map.prototype.fitBounds = function (pts, o) {
+      o = o || {}; if (!pts || !pts.length) { return this; }
+      var a = 90, b = -90, c = 180, d = -180; pts.forEach(function (p) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); });
+      var pad = 1.25, la = (a + b) / 2, lo = (c + d) / 2;
+      this._mk.region = new mk.CoordinateRegion(new mk.Coordinate(la, lo), new mk.CoordinateSpan(Math.max((b - a) * pad, .01), Math.max((d - c) * pad, .01)));
+      if (o.maxZoom != null && this.getZoom() > o.maxZoom) { this.setZoom(o.maxZoom); }
+      return this;
+    };
+    Map.prototype.invalidateSize = function () { return this; };
+    Map.prototype.getContainer = function () { return this._el; };
+    Map.prototype.addLayer = function (g) { if (g && g.addTo) { g.addTo(this); } return this; };
+
+    var L = {
+      map: function (id, o) { return new Map(id, o); },
+      tileLayer: noop,
+      layerGroup: function () { return new Group(); },
+      circleMarker: function (ll, o) { return new Dot(ll, o); },
+      control: Object.assign(function (o) {
+        var ctl = { onAdd: null, addTo: function (m) { var el = ctl.onAdd ? ctl.onAdd(m) : null; if (el) { var w = document.createElement("div"); w.className = "mk-ctl " + ((o && o.position) || "topright"); w.appendChild(el); m._el.appendChild(w); } return ctl; } };
+        return ctl;
+      }, { zoom: noop, scale: noop, layers: noop }),
+      DomUtil: { create: function (t, c) { var e = document.createElement(t); if (c) { e.className = c; } return e; } },
+      DomEvent: { disableClickPropagation: function (e) { e.addEventListener("click", function (x) { x.stopPropagation(); }); } }
+    };
+    return L;
+  };
+})();

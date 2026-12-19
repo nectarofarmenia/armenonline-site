@@ -4,6 +4,7 @@
 <style id="nofa-vt">@view-transition{navigation:auto}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Nectar of Armenia — Քարտեզ</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2"><link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="mk-leaflet.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+Armenian:wght@400;600;700&family=Noto+Serif+Armenian:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -295,6 +296,7 @@ function card(c,full){var top=Object.keys(c.pp).sort(function(a,b){return c.pp[b
    +'<br>🧾 '+c.o+' պատվեր · <b>'+m(c.rev)+'</b>'+(c.last?'<br>📅 Վերջին՝ '+esc(c.last)+(c.first&&c.first!==c.last?' · առաջին՝ '+esc(c.first):''):'')
    +(top.length?'<br>📦 '+top.map(esc).join(", "):'')+(c.web?'<br>🌐 '+esc(c.web):'')+(c.note?'<br>📝 '+esc(c.note):'')+hrsTxt(c.hrs)
    +(full?'<br><a href="#" data-prof="'+esc(c.k)+'" style="display:inline-block;margin-top:6px;font-weight:800;color:#1D5545">Բացել հաճախորդի էջը →</a>':'')+'</div>';}
+function __mapBoot(L){
 var HASL=typeof L!=="undefined";if(!HASL){document.getElementById("map").innerHTML='<p style="padding:20px;color:#5C6660">Քարտեզը չհաջողվեց բեռնել։</p>';window.L={map:function(){var o={setView:function(){return o;},fitBounds:function(){}};return o;},tileLayer:function(){return {addTo:function(){}};},circleMarker:function(){var o={addTo:function(){return o;},bindPopup:function(){return o;},bindTooltip:function(){return o;}};return o;},layerGroup:function(){var o={addTo:function(){return o;},clearLayers:function(){}};return o;},control:Object.assign(function(){return {addTo:function(){}};},{zoom:function(){return {addTo:function(){}};},scale:function(){return {addTo:function(){}};},layers:function(){return {addTo:function(){}};}}),DomUtil:{},DomEvent:{}};}
 var map=L.map("map",{scrollWheelZoom:false,touchZoom:true,doubleClickZoom:true,zoomSnap:0.25,zoomDelta:0.5,wheelPxPerZoomLevel:90,maxZoom:20,zoomControl:false}).setView([HOME.lat,HOME.lon],11);
 L.control.zoom({position:"topright"}).addTo(map);L.control.scale({imperial:true,metric:true}).addTo(map);
@@ -332,6 +334,27 @@ window.addEventListener("storage",recheck);window.addEventListener("focus",reche
 var lastH=0;function post(){if(!/emb/.test(document.documentElement.className)){return;}var h=Math.ceil(document.querySelector(".wrap").getBoundingClientRect().bottom+window.scrollY);if(Math.abs(h-lastH)>4){lastH=h;try{parent.postMessage({nofaH:h,page:"Map.html"},"*");}catch(x){}}}
 if(/emb/.test(document.documentElement.className)){document.documentElement.style.overflow="hidden";setInterval(post,500);window.addEventListener("wheel",function(e){if((e.ctrlKey||e.metaKey)&&e.target.closest&&e.target.closest("#map")){return;}if(Math.abs(e.deltaY)<=Math.abs(e.deltaX)){return;}e.preventDefault();var k=e.deltaMode===1?32:(e.deltaMode===2?600:1);try{parent.postMessage({nofaWheel:e.deltaY*k},"*");}catch(x){}},{passive:false});}
 draw();
+}
+/* Apple Maps first (token from our server, admin only); the old map if Apple Maps is not set up or cannot load */
+(function(){var done=false;function leaf(){if(!done){done=true;__mapBoot(window.L);}}
+function keyBox(){var w=document.getElementById("mapbox");if(!w||document.getElementById("mkbox")){return;}var b=document.createElement("div");b.id="mkbox";
+ b.style.cssText="margin:0 0 12px;padding:14px 16px;border:1px solid #E2DCCB;border-radius:12px;background:#FBF8F1;font-size:14px;color:#1E2A24";
+ b.innerHTML='<b>Միացնել Apple Maps</b><div class="mut" style="margin:4px 0 10px">Բացեք .p8 ֆայլը (Apple Developer → Keys) TextEdit-ով, պատճենեք ամբողջ տեքստը և տեղադրեք այստեղ։ Բանալին պահվում է միայն մեր սերվերում և ետ չի ցուցադրվում։</div>'
+  +'<label style="display:block;margin-bottom:6px">Key ID <input id="mk-kid" value="97X4J4C8SC" autocomplete="off" style="margin-left:6px;padding:6px 8px;border:1px solid #CFC7B2;border-radius:8px;width:140px"></label>'
+  +'<label style="display:block;margin-bottom:6px">Team ID <input id="mk-team" value="95B4B98K34" autocomplete="off" style="margin-left:6px;padding:6px 8px;border:1px solid #CFC7B2;border-radius:8px;width:140px"></label>'
+  +'<label for="mk-p8" style="display:block">Բանալու տեքստը (.p8)</label><textarea id="mk-p8" rows="4" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:1px solid #CFC7B2;border-radius:8px;font-family:monospace;font-size:12px" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>'
+  +'<button type="button" id="mk-save" style="padding:8px 16px;border:0;border-radius:10px;background:#1D5545;color:#fff;font-weight:600;cursor:pointer">Պահել և միացնել</button> <span id="mk-st" role="status" style="margin-left:8px"></span>';
+ w.parentNode.insertBefore(b,w);
+ document.getElementById("mk-save").onclick=function(){var st=document.getElementById("mk-st");st.textContent="Պահվում է…";
+  fetch("api/api.php?a=mapkit_key",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({p8:document.getElementById("mk-p8").value,kid:document.getElementById("mk-kid").value,team:document.getElementById("mk-team").value})})
+  .then(function(r){return r.json();}).then(function(j){if(j.ok){document.getElementById("mk-p8").value="";st.textContent="Պահված է, բեռնում եմ…";setTimeout(function(){location.reload();},600);}else{st.textContent="Սխալ՝ "+(j.err||"");}}).catch(function(){st.textContent="Կապ չկա";});};}
+function tok(){return fetch("api/api.php?a=mapkit_token",{credentials:"same-origin"}).then(function(r){return r.json();});}
+tok().then(function(j){if(!j.ok){if(j.err==="nokey"){keyBox();}throw new Error(j.err||"token");}var first=j.token;
+ return new Promise(function(res,rej){var to=setTimeout(function(){rej(new Error("timeout"));},10000);window.__mkReady=function(){clearTimeout(to);res();};
+  var sc=document.createElement("script");sc.src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js";sc.crossOrigin="anonymous";sc.setAttribute("data-callback","__mkReady");sc.setAttribute("data-libraries","map,annotations");sc.onerror=function(){clearTimeout(to);rej(new Error("load"));};document.head.appendChild(sc);})
+ .then(function(){mapkit.init({language:"en",authorizationCallback:function(d){if(first){var x=first;first="";d(x);}else{tok().then(function(k){d(k.token||"");},function(){d("");});}}});
+  if(done){return;}done=true;__mapBoot(window.nofaMKL(mapkit));document.documentElement.classList.add("apple-map");});})
+.catch(function(){leaf();});})();
 </script><script id="nofa-priv">
 (function () { if (window.__nofaPV) { return; } window.__nofaPV = 1;
   var st = document.createElement("style"); st.textContent = "html.nofa-priv .nofa-pv{filter:blur(8px)!important;user-select:none;transition:filter .2s}html.nofa-priv .nofa-pv:hover{filter:blur(8px)!important}"; (document.head || document.documentElement).appendChild(st);

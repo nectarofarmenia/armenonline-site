@@ -1315,6 +1315,29 @@ switch ($a) {
     if (!isset($res['noa-accounts'])) { $ra = kv_get($db, 'noa-accounts'); if ($ra) { $res['noa-accounts'] = ['v' => $ra['v'], 't' => (int) $ra['t']]; } } // always send the customer list so every admin browser converges
     $n = (int) $db->query("SELECT COUNT(*) FROM nofa_kv WHERE SUBSTR(k, 1, 2) <> '__'")->fetchColumn();
     out(['ok' => true, 'kv' => $res, 'now' => $mx, 'count' => $n]);
+  case 'mapkit_key': // admin: save the Apple Maps (MapKit JS) private key once; it is never sent back
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $pem = trim((string) ($b['p8'] ?? '')); $kid = strtoupper(trim((string) ($b['kid'] ?? ''))); $team = strtoupper(trim((string) ($b['team'] ?? '')));
+    if (!preg_match('/^[A-Z0-9]{10}$/', $kid) || !preg_match('/^[A-Z0-9]{10}$/', $team)) { out(['ok' => false, 'err' => 'Key ID and Team ID are 10 letters/digits'], 400); }
+    if (!openssl_pkey_get_private($pem)) { out(['ok' => false, 'err' => 'not a valid .p8 key'], 400); }
+    kv_put($db, '__mapkit', json_encode(['p8' => $pem, 'kid' => $kid, 'team' => $team]));
+    out(['ok' => true]);
+  case 'mapkit_token': // admin: short-lived Apple Maps token for this site only
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $K = json_decode((kv_get($db, '__mapkit') ?: ['v' => 'null'])['v'], true);
+    if (!$K || empty($K['p8'])) { out(['ok' => false, 'err' => 'nokey'], 404); }
+    $b64 = function ($x) { return rtrim(strtr(base64_encode($x), '+/', '-_'), '='); };
+    $org = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'nectarofarmenia.com');
+    if (!in_array($org, ['https://nectarofarmenia.com', 'https://www.nectarofarmenia.com'], true)) { $org = 'https://nectarofarmenia.com'; }
+    $now = time();
+    $data = $b64(json_encode(['alg' => 'ES256', 'kid' => $K['kid'], 'typ' => 'JWT'])) . '.' . $b64(json_encode(['iss' => $K['team'], 'iat' => $now, 'exp' => $now + 3600, 'origin' => $org]));
+    $der = ''; if (!openssl_sign($data, $der, $K['p8'], OPENSSL_ALGO_SHA256)) { out(['ok' => false, 'err' => 'sign'], 500); }
+    // DER (SEQUENCE of two INTEGERs) -> raw 64-byte r||s for JWT
+    $o = 2; if (ord($der[1]) & 0x80) { $o += ord($der[1]) & 0x7f; }
+    $rl = ord($der[$o + 1]); $r = substr($der, $o + 2, $rl); $o += 2 + $rl; $sl = ord($der[$o + 1]); $sv = substr($der, $o + 2, $sl);
+    $r = str_pad(ltrim($r, "\0"), 32, "\0", STR_PAD_LEFT); $sv = str_pad(ltrim($sv, "\0"), 32, "\0", STR_PAD_LEFT);
+    header('Cache-Control: no-store');
+    out(['ok' => true, 'token' => $data . '.' . $b64($r . $sv)]);
   case 'put': // admin: save keys
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $done = []; $merged = [];
