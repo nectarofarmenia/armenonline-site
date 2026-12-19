@@ -152,7 +152,7 @@ function api(a,body){return fetch("api/api.php?a="+a,{method:"POST",credentials:
 /* stores we already supply but that are only accounts on the site get a row in the shared list, so drivers see them in Chef Apri as partners */
 function syncClients(){joined().forEach(function(x){if(x.r||!x.cl||!x.cl.o||!x.cl.addr||/demo|test|review/i.test(x.cl.name+" "+x.cl.em))return;
   var a=x.cl.addr,p=a.split(",").map(function(t){return t.trim();}),city=(p.length>2?p[p.length-2]:(p[1]||"")).replace(/\s*\b(CA|California)\b.*$/i,"").trim();
-  var rid="p"+slug(x.cl.name+"-"+x.cl.em),data={name:x.cl.name,addr:a,city:city,src:"admin",status:"main",note:"",crm:Object.assign({},x.c,{stage:"client",acct:x.cl.em,pri:true})};
+  if(!city||/\d|unit|suite|ste|apt|#/i.test(city))city=(GEO[a]&&GEO[a].city)||"";var rid="p"+slug(x.cl.name+"-"+x.cl.em),data={name:x.cl.name,addr:a,city:city,src:"admin",status:"main",note:"",crm:Object.assign({},x.c,{stage:"client",acct:x.cl.em,pri:true})};
   api("apri_pr_put",{id:rid,data:data}).then(function(j){if(j&&j.ok){ROWS.push({id:rid,data:data});draw();}});});}
 function load(){api("apri_pr").then(function(j){if(!j||!j.ok){ERR=j&&j.err==="auth"?"Մուտք գործեք ադմին՝ նորից":"Չհաջողվեց բեռնել ցուցակը"+(j&&j.err?" ("+j.err+")":"");ROWS=ROWS||[];draw();return;}
   ROWS=(Array.isArray(j.data)?j.data:Array.isArray(j.rows)?j.rows:[]).map(function(r){return{id:r.id,data:r.data||{}};});ERR="";draw();syncClients();}).catch(function(){ERR="Կապ չկա";ROWS=ROWS||[];draw();});}
