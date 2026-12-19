@@ -1281,15 +1281,19 @@ switch ($a) {
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = json_decode(file_get_contents('php://input'), true) ?: []; $A = array_slice(array_values(array_unique(array_filter(array_map(function ($x) { return substr(trim((string) $x), 0, 160); }, (array) ($b['a'] ?? []))))), 0, 300);
     $G = json_decode((kv_get($db, '__geo_addr') ?: ['v' => '{}'])['v'], true) ?: []; $res = []; $new = 0; $left = 0; $t0 = microtime(true);
-    foreach ($A as $q) { $k = strtolower($q);
-      if (array_key_exists($k, $G)) { $res[$q] = $G[$k]; continue; }
-      if ($new >= 12 || microtime(true) - $t0 > 18) { $left++; continue; }
-      $new++; $ch = curl_init('https://photon.komoot.io/api/?limit=1&lat=34.15&lon=-118.25&q=' . rawurlencode($q)); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_USERAGENT => 'NofA-site (nectarofarmenia.com)']);
-      $raw = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-      if ($code !== 200) { $left++; continue; }
-      $j = json_decode((string) $raw, true); $f = $j['features'][0] ?? null;
-      $v = $f ? ['lat' => round((float) $f['geometry']['coordinates'][1], 6), 'lon' => round((float) $f['geometry']['coordinates'][0], 6), 'city' => (string) ($f['properties']['city'] ?? '')] : null;
-      $G[$k] = $v; $res[$q] = $v; }
+    $need = []; foreach ($A as $q) { $k = strtolower($q); if (array_key_exists($k, $G)) { $res[$q] = $G[$k]; } elseif (count($need) < 40) { $need[] = $q; } else { $left++; } }
+    // US Census geocoder first (free, US addresses), in parallel; Photon for the ones Census can't match
+    $mget = function ($urls) { $mh = curl_multi_init(); $H = []; foreach ($urls as $i => $u) { $ch = curl_init($u); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_USERAGENT => 'NofA-site (nectarofarmenia.com)']); curl_multi_add_handle($mh, $ch); $H[$i] = $ch; }
+      do { $st = curl_multi_exec($mh, $run); if ($run) { curl_multi_select($mh, 1); } } while ($run && $st == CURLM_OK);
+      $o = []; foreach ($H as $i => $ch) { $o[$i] = ((int) curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) ? (string) curl_multi_getcontent($ch) : null; curl_multi_remove_handle($mh, $ch); curl_close($ch); } curl_multi_close($mh); return $o; };
+    if ($need) { $U = []; foreach ($need as $i => $q) { $U[$i] = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=' . rawurlencode($q); }
+      $R = $mget($U); $retry = [];
+      foreach ($need as $i => $q) { if ($R[$i] === null) { $retry[$i] = $q; continue; } $j = json_decode($R[$i], true); $m = $j['result']['addressMatches'][0] ?? null;
+        if ($m) { $p = explode(',', (string) ($m['matchedAddress'] ?? '')); $v = ['lat' => round((float) $m['coordinates']['y'], 6), 'lon' => round((float) $m['coordinates']['x'], 6), 'city' => ucwords(strtolower(trim($p[1] ?? '')))]; $G[strtolower($q)] = $v; $res[$q] = $v; $new++; }
+        else { $retry[$i] = $q; } }
+      if ($retry) { $U = []; foreach ($retry as $i => $q) { $U[$i] = 'https://photon.komoot.io/api/?limit=1&lat=34.15&lon=-118.25&q=' . rawurlencode($q); } $R = $mget($U);
+        foreach ($retry as $i => $q) { if ($R[$i] === null) { $left++; continue; } $j = json_decode($R[$i], true); $f = $j['features'][0] ?? null;
+          $v = $f ? ['lat' => round((float) $f['geometry']['coordinates'][1], 6), 'lon' => round((float) $f['geometry']['coordinates'][0], 6), 'city' => (string) ($f['properties']['city'] ?? '')] : null; $G[strtolower($q)] = $v; $res[$q] = $v; $new++; } } }
     if ($new) { if (count($G) > 3000) { $G = array_slice($G, -2500, null, true); } kv_put($db, '__geo_addr', json_encode($G, JSON_UNESCAPED_UNICODE)); }
     out(['ok' => true, 'g' => (object) $res, 'left' => $left]);
   case 'stock_out': // admin: an order took goods out of the warehouse (idempotent per ref)
