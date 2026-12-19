@@ -21,6 +21,7 @@
     x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText || "{}"); } catch (e) {} if (j && j.ok) { st.n++; st.err = 0; } else { st.err = 1; items.forEach(function (it) { dirty[it.k] = 1; }); } bar(true); };
     x.onerror = function () { st.err = 1; items.forEach(function (it) { dirty[it.k] = 1; }); bar(true); };
     x.__va = null; xs.call(x, JSON.stringify({ items: items })); }
+  window.__nofaPut = function (items) { if (!man) { return; } var x = new XMLHttpRequest(); x.open("POST", "api/api.php?a=put", true); x.setRequestHeader("Content-Type", "application/json"); x.onload = function () { st.n++; bar(true); }; xs.call(x, JSON.stringify({ items: items })); };
   function mark(k) { if (!man || !OWN(k)) { return; } dirty[k] = 1; if (!tmr) { tmr = setTimeout(flush, 700); } }
   P.getItem = function (k) { if (this === LSo) { if (Object.prototype.hasOwnProperty.call(ov, k)) { return ov[k]; } if (del[k]) { return null; } } return g.call(this, k); };
   P.setItem = function (k, v) { if (this === LSo) { if (man && !SESS[k]) { s.call(this, k, v); mark(k); return; } ov[k] = String(v); delete del[k]; return; } return s.call(this, k, v); };
