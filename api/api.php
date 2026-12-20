@@ -73,6 +73,20 @@ if (!kv_get($db, '__acc_bump1')) { kv_put($db, '__acc_bump1', '1'); $r9 = kv_get
 if (!kv_get($db, '__acc_gone')) { kv_put($db, '__acc_gone', json_encode(['gary-s-mom-s-bakery.pending@nectarofarmenia.com|biz'])); }
 $SHARED = '/^noa-(accounts|orders|ws-orders(\|.*)?|chat(\|.*)?|cost-v2|inv2|invites(\|.*)?|drivers|paycfg|admin-ov|stock|stock-full|stock-pcs|soldout|apri-lots|prod|theme-sel|theme-dates|notify|cities|city-req|members\|.*|deposit\|.*|depsign\|.*|rewards\|.*|refs|geo|invoices|dlv)$/';
 $PUBLIC = ['noa-theme-sel', 'noa-theme-dates', 'noa-stock', 'noa-stock-pcs', 'noa-stock-full', 'noa-soldout', 'noa-cities', 'noa-paycfg'];
+/* Retail orders from the open inbox (Security 🔴 2026-12-20, Armen «Ա»): a sender may only ADD new order numbers.
+   An order that already exists is never changed from outside; «paid» is set only from the server's own Stripe check (__paidweb). */
+function ord_clean($db, $em, $v) {
+  $L = json_decode(is_string($v) ? $v : json_encode($v), true); if (!is_array($L)) { return null; }
+  $st = []; foreach ((array) (json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) ?: []) as $o) { if (is_array($o) && !empty($o['no'])) { $st[(string) $o['no']] = $o; } }
+  $PW = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; $out = [];
+  foreach (array_slice($L, 0, 60) as $o) { if (!is_array($o) || empty($o['no'])) { continue; } $no = substr((string) $o['no'], 0, 40);
+    $oe = strtolower((string) ($o['email'] ?? '')); if ($oe !== '' && $em !== '' && $oe !== $em) { continue; }
+    if (isset($st[$no])) { if (!empty($PW[$no]) && empty($st[$no]['paid'])) { $x = $st[$no]; $x['paid'] = true; $x['pay'] = 'card'; $x['paidAt'] = $x['paidAt'] ?? gmdate('c'); $x['u'] = now_ms(); $out[] = $x; } continue; }
+    foreach (['paid', 'paidAt', 'paidBy', 'ap', 'st', 'status', 'await', 'refund', 'refunded', 'done', 'delivered', 'cday', 'cslot'] as $f) { unset($o[$f]); }
+    if (!empty($PW[$no])) { $o['paid'] = true; $o['pay'] = 'card'; $o['paidAt'] = gmdate('c'); }
+    $out[] = $o; }
+  return $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null;
+}
 function kv_get($db, $k) { $s = $db->prepare('SELECT v, t FROM nofa_kv WHERE k = ?'); $s->execute([$k]); $r = $s->fetch(PDO::FETCH_ASSOC); return $r ?: null; }
 function apri_rpc($fn, $args, &$code) {
   $url = 'https://oddqwjvqqvoeqdrnasqc.supabase.co/rest/v1/rpc/' . $fn; $key = 'sb_publishable_ZVvJKCJXM5ylUlICX-57vw__ZZqQul0';
@@ -1416,6 +1430,7 @@ switch ($a) {
       $kk0 = (string) ($it['k'] ?? ''); if (!preg_match($em !== '' ? '/^noa-(accounts|orders|(ws-orders|chat|members|deposit|depsign|rewards)\|.+)$/' : '/^noa-orders$/', $kk0)) { $GLOBALS['__secrej'] = ($GLOBALS['__secrej'] ?? 0) + 1; continue; }
       if (strpos($kk0, 'noa-ws-orders|') === 0) { $cr0 = cust_rec($db, $em, 'biz', $tok); if (!$cr0 || $kk0 !== 'noa-ws-orders|' . $em) { $GLOBALS['__secrej'] = ($GLOBALS['__secrej'] ?? 0) + 1; continue; } /* store orders need the store's own token */
         if (!empty($cr0[1]['mem'])) { /* a team member: only the server applies it, within the member's role (never the admin inbox, which does not know roles) */ try { ws_submit_apply($db, $em, $tok, $kk0, $it['v'] ?? null); $sv0 = kv_get($db, $kk0); if ($sv0) { pn_wso($db, $em, $sv0['v']); } } catch (Throwable $e) {} $n++; continue; } }
+      if ($kk0 === 'noa-orders') { $cv0 = ord_clean($db, $em, $it['v'] ?? null); if ($cv0 === null) { continue; } $it['v'] = $cv0; }
       $kind = substr((string) ($it['kind'] ?? 'key'), 0, 20); $data = json_encode(['k' => $it['k'] ?? '', 'v' => $it['v'] ?? null, 'tok' => $tok], JSON_UNESCAPED_UNICODE);
       if (strlen($data) > 400000) { continue; }
       $ins->execute([$kind, $em, hash('sha256', $em . '|' . $data), $data, $ip, now_ms()]); if ($ins->rowCount() > 0) { $n++; $kk = (string) ($it['k'] ?? ''); if (preg_match('/^noa-(ws-orders|chat|accounts|orders|city-req|deposit|depsign|rewards)/', $kk, $mm)) { $ev[$mm[1]] = 1; if ($mm[1] === 'ws-orders' && $em !== '') { try { pn_wso($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['ws-orders']); try { ws_submit_apply($db, $em, $tok, $kk, $it['v'] ?? null); } catch (Throwable $e) {} } elseif ($mm[1] === 'orders') { try { pn_retail($db, $em, $it['v'] ?? null); } catch (Throwable $e) {} unset($ev['orders']); } } }
