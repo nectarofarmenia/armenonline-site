@@ -34,6 +34,12 @@ Header set Cache-Control "no-cache"
 # Old-site links (from Google etc.) that no longer exist go to the home page
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# One address for the whole site (Armen 2026-12-20: the admin kept «signing out»): www.nectarofarmenia.com and
+# nectarofarmenia.com keep separate sign-in cookies, so opening the other one looked like a sign-out. Pages on www go to the
+# same page without www (301). /api/ is left alone so a request already in flight is never turned into a GET.
+RewriteCond %{HTTP_HOST} ^www\.nectarofarmenia\.com$ [NC]
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteRule ^(.*)$ https://nectarofarmenia.com/$1 [R=301,L]
 # Short links printed on cards: /wholesale and /wholesale/join
 RewriteRule ^wholesale/?$ /Wholesale.dc.html [R=302,L]
 RewriteRule ^wholesale/join/?$ /Wholesale.dc.html#apply [R=302,NE,L]

@@ -21,7 +21,7 @@ $isAdmin = !empty($_SESSION['nofa_admin']);
 // Admin stays signed in on this device until "Sign out" (Armen): the PHP session can be cleared by the host after a while, so a
 // long-lived random device token (cookie NOFAADM, httponly, only its sha256 is stored) signs the admin back in by itself.
 function adm_tok_set($db) { $t = bin2hex(random_bytes(32)); $T = json_decode((kv_get($db, '__admtok') ?: ['v' => '[]'])['v'], true) ?: [];
-  $T[] = ['h' => hash('sha256', $t), 'at' => now_ms(), 'ua' => substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 80)]; kv_put($db, '__admtok', json_encode(array_slice($T, -12)));
+  $T[] = ['h' => hash('sha256', $t), 'at' => now_ms(), 'ua' => substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 80)]; $T = array_values(array_filter($T, function ($x) { return now_ms() - (int) ($x['at'] ?? 0) < 400 * 864e5; })); kv_put($db, '__admtok', json_encode(array_slice($T, -40))); /* 40 devices/apps (was 12: older phones were pushed out) */
   setcookie('NOFAADM', $t, ['expires' => time() + 60 * 60 * 24 * 400, 'path' => '/', 'secure' => $GLOBALS['https'], 'httponly' => true, 'samesite' => 'Lax']); }
 function adm_tok_drop($db, $all = false) { $c = (string) ($_COOKIE['NOFAADM'] ?? ''); $T = $all ? [] : array_values(array_filter(json_decode((kv_get($db, '__admtok') ?: ['v' => '[]'])['v'], true) ?: [], function ($x) use ($c) { return $c === '' || !hash_equals((string) ($x['h'] ?? ''), hash('sha256', $c)); }));
   kv_put($db, '__admtok', json_encode($T)); setcookie('NOFAADM', '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $GLOBALS['https'], 'httponly' => true, 'samesite' => 'Lax']); }
