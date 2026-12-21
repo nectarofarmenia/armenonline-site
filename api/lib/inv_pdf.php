@@ -44,8 +44,9 @@ function inv_pdf($v, $pc = []) {
   $row($y + 7, $X['dt'], inv_fdate($v['d'] ?? '', $lg), true);
   // table
   $y = 74; $cw = [14, $W - 14 - 30 - 28 - 32, 30, 28, 32];
-  $p->SetXY($L, $y); $p->SetFillColor(...$G); $p->SetTextColor(255, 255, 255); $p->SetFont('DV', 'B', 9.5);
+  $p->SetXY($L, $y); $p->SetFillColor(238, 245, 240); $p->SetTextColor(...$G); $p->SetFont('DV', 'B', 9.5);
   foreach ([[$X['sl'], 'C'], [$X['it'], 'L'], [$X['pr'], 'R'], [$X['qt'], 'R'], [$X['tt'], 'R']] as $i => $hc) { $p->Cell($cw[$i], 9, ($hc[1] === 'L' ? ' ' : '') . $hc[0] . ($hc[1] === 'R' ? ' ' : ''), 0, 0, $hc[1], true); }
+  $p->SetDrawColor(...$G); $p->SetLineWidth(0.5); $p->Line($L, $y + 9, $L + $W, $y + 9);
   $p->Ln(); $p->SetTextColor(...$INK); $p->SetDrawColor(...$LINE); $p->SetLineWidth(0.2);
   $rows = array_values(array_filter((array) ($v['lines'] ?? []), function ($l) { return !empty($l['desc']) || !empty($l['q']); }));
   foreach ($rows as $i => $l) {
