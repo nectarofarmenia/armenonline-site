@@ -2617,6 +2617,9 @@ aside.sum-card .as-ttl{background:#1D5545 !important;margin:-10px -10px 6px !imp
   }
   function alert0(m) { var d = document.createElement("div"); d.style.cssText = "position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:2147483000;max-width:min(420px,92vw);background:#FFF4DA;color:#5A430C;border:1.5px solid #EBA93A;border-radius:16px;padding:14px 16px;font:700 14px/1.5 Manrope,'Noto Sans Armenian',sans-serif;white-space:pre-line;box-shadow:0 14px 34px rgba(0,0,0,.25)"; d.textContent = m; d.onclick = function () { d.remove(); }; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 12000); }
   setInterval(btn, 700);
+  /* 2026-12-21: Apple dropped the iPhone subscription (410) and the phone went silent. On every admin open with permission already given, quietly re-register this device (new subscription if the old one is gone). */
+  function resub() { if (!ok || Notification.permission !== "granted") { return; } navigator.serviceWorker.register("/sw.js").then(function (reg) { return reg.pushManager.getSubscription().then(function (s) { return s || api("push_key").then(function (k) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b2u(k.key) }); }); }); }).then(function (sub) { if (sub) { return api("push_sub", { endpoint: sub.toJSON().endpoint }); } }).catch(function () {}); }
+  setTimeout(resub, 5000);
 })();
 </script><script id="nofa-depsign-adm">
 (function () {
