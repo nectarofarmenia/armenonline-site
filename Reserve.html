@@ -96,7 +96,7 @@ function plan(){var c=cfg(),PP=packPcs(),T=today(),E=events(PP),S=J("noa-stock",
     /* schedule: walk forward day by day, using the daily pace; whenever the free stock would fall below the reserve within the lead time, produce */
     var free=avail,made=0;for(var k=0;k<=c.hor;k++){var day=addD(T,k);var need=target-(free-daily*c.lead);
       if(need>0){var q=Math.ceil(Math.max(need,0)/pp)*pp+(daily>0?batch:0);q=Math.max(q,pp);
-        ev.push({d:day,id:id,name:NAME[id],q:q,pp:pp,now:k===0&&gap>0,why:k===0&&gap>0?"Հիմա պակաս է "+Math.ceil(gap/pp)+" տուփ (պետք է "+Math.ceil(target/pp)+", ազատ կա "+Math.max(0,Math.floor(avail/pp))+")":"Պահուստը կհասնի նվազագույնին ≈ "+fd(addD(day,c.lead))});
+        ev.push({d:day,id:id,name:NAME[id],q:q,pp:pp,now:k===0&&gap>0,why:k===0&&gap>0?"Հիմա պակաս է "+Math.ceil(gap/pp)+" տուփ (պետք է "+Math.ceil(target/pp)+(avail<0?", պահեստը չի բավարարում նույնիսկ բաց պատվերներին՝ պակասում է "+Math.ceil(-avail/pp)+" տուփ)":", ազատ կա "+Math.floor(avail/pp)+")"):"Պահուստը կհասնի նվազագույնին ≈ "+fd(addD(day,c.lead))});
         free+=q;made++;if(made>8)break;}
       free-=daily;}
   });
