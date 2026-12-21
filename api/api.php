@@ -321,7 +321,7 @@ function ws_inv_ensure($db) {
       $mx = 0; foreach ($IV['list'] as $v0) { if (is_array($v0) && ($v0['ck'] ?? '') === $ck) { $mx = max($mx, (int) substr(preg_replace('/\D/', '', (string) ($v0['no'] ?? '')), -4)); } }
       $d = $day($o['reqDate'] ?? '') ?: $od; $du = (new DateTime($d . ' 12:00:00', $tz))->modify('+7 days')->format('Y-m-d');
       $v = ['id' => 'inv' . base_convert((string) now_ms(), 10, 36) . random_int(100, 999), 'no' => str_pad((string) ($mx + 1), 4, '0', STR_PAD_LEFT), 'ck' => $ck,
-        'c' => ['n' => $cn, 't' => 'w', 'a' => (string) ($pf['addr'] ?? ($acc['addr'] ?? '')), 'e' => (string) ($pf['email'] ?? ($acc['invEmail'] ?? ($acc['email'] ?? ''))), 'p' => (string) ($pf['phone'] ?? ($acc['phone'] ?? ''))],
+        'c' => ['n' => $cn, 't' => 'w', 'a' => (string) ($pf['addr'] ?? ($acc['addr'] ?? '')), 'e' => preg_match('/\.pending@/i', $ie0 = (string) ($pf['email'] ?? ($acc['invEmail'] ?? ($acc['email'] ?? '')))) ? '' : $ie0, /* no e-mail yet: never mail the placeholder */ 'p' => (string) ($pf['phone'] ?? ($acc['phone'] ?? ''))],
         'd' => $d, 'du' => $du, 'terms' => 7, 'lang' => 'en', 'pt' => 'w', 'lines' => $lines, 'disc' => 0, 'tax' => 0, 'ship' => 0, 'note' => '', 'st' => !empty($o['paid']) ? 'paid' : 'sent',
         'ord' => [$no], 'wsno' => $no, 'created' => gmdate('c'), 'auto' => 1, 'dep' => !empty($o['dep']) && empty($o['paid']) ? 1 : 0, 'log' => [[gmdate('c'), 'Ստեղծվեց ավտոմատ՝ խանութի էջի պատվերից ' . $no]]];
       if (!empty($o['paid'])) { $tot = 0; foreach ($lines as $l) { $tot += $l['q'] * $l['pr']; } $v['paid'] = ['d' => $day($o['paidAt'] ?? '') ?: $d, 'm' => $PM[strtolower((string) ($o['pm'] ?? ''))] ?? (string) ($o['pm'] ?? ''), 'amt' => round($tot, 2)]; }
