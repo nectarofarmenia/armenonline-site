@@ -1610,6 +1610,25 @@ switch ($a) {
     }
     $CF[$no] = $rec; kv_put($db, '__ordconf', json_encode(array_slice($CF, -400, null, true), JSON_UNESCAPED_UNICODE));
     out(['ok' => $err === null, 'err' => $err, 'rec' => $rec]);
+  case 'pay_req': // admin: «we're waiting for payment to confirm your order» e-mail to a store (Armen 2026-12-21; addressed to the business name, never a person)
+    if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
+    $b = body(); $no = substr(preg_replace('/[^A-Za-z0-9-]/', '', (string) ($b['no'] ?? '')), 0, 40); $to = trim((string) ($b['email'] ?? ''));
+    $biz = substr(trim((string) ($b['biz'] ?? '')), 0, 80); $tot = (float) ($b['total'] ?? 0); $day = (string) ($b['day'] ?? '');
+    if ($no === '' || !filter_var($to, FILTER_VALIDATE_EMAIL) || preg_match('/\.pending@/i', $to)) { out(['ok' => false, 'err' => 'no_email']); }
+    $m = mail_cfg($db); if (empty($m['user'])) { out(['ok' => false, 'err' => 'no_mail']); }
+    $dL = ''; if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) { $dt = DateTime::createFromFormat('Y-m-d', $day, new DateTimeZone('America/Los_Angeles')); $dL = $dt->format('l, M j'); }
+    $info = '$' . number_format($tot, 2) . ($dL !== '' ? ', delivery ' . $dL : '');
+    $link = 'https://nectarofarmenia.com/PartnerAccount.dc.html';
+    $inner = '<p style="margin:0 0 14px;font-size:16px">Hello' . ($biz !== '' ? ' ' . mail_esc($biz) . ' team' : '') . ',</p>'
+      . '<p style="margin:0 0 14px;font-size:15px">Thank you for your order <b>' . mail_esc($no) . '</b> (' . mail_esc($info) . '). To confirm your delivery, we\'re waiting for payment.</p>'
+      . '<p style="margin:0 0 14px;font-size:15px">You can pay by card or Zelle on your account page:</p>'
+      . '<p style="margin:0 0 16px"><a href="' . $link . '" style="display:inline-block;background:#1D5545;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Pay for order ' . mail_esc($no) . '</a></p>'
+      . '<p style="margin:0 0 14px;font-size:15px">Or send Zelle to <b>(515) 588-5555</b> with the order number in the memo. As soon as the payment arrives, we\'ll confirm the delivery time.</p>'
+      . '<p style="margin:0;font-size:15px">Thank you!<br>Nectar of Armenia</p>';
+    $e = null; $ok = smtp_send($m, $to, 'Payment needed to confirm order ' . $no . ' · Nectar of Armenia', mail_tpl('Waiting for your payment', $inner, 'en'), $e);
+    $PR = json_decode((kv_get($db, '__payreq') ?: ['v' => '{}'])['v'], true) ?: []; $PR[$no] = ['at' => gmdate('c'), 'to' => $to, 'ok' => (bool) $ok];
+    kv_put($db, '__payreq', json_encode(array_slice($PR, -400, null, true), JSON_UNESCAPED_UNICODE));
+    out(['ok' => (bool) $ok, 'err' => $ok ? null : ('send: ' . substr((string) $e, 0, 120)), 'rec' => $PR[$no]]);
   case 'ord_conf_get': // admin: confirmations already sent
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     out(['ok' => true, 'data' => json_decode((kv_get($db, '__ordconf') ?: ['v' => '{}'])['v'], true) ?: (object) []]);
