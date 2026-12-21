@@ -23,6 +23,9 @@
   function mark(em, biz, amt, no) { var L = lim(em, biz), U = used(em, no), R = Math.max(0, L - U);
     if (amt <= R + 0.005) { return cfm("Նշե՞լ " + (no || "պատվերը") + " (" + money(amt) + ") որպես դեպոզիտ։\nԴեպոզիտով արդեն՝ " + money(U) + " · սահման՝ " + money(L) + " · կմնա՝ " + money(R - amt) + "։\nԽանութից վճարում չի պահանջվի, ապրանքը կմնա որպես իր պարտքը։"); }
     var need = Math.ceil(U + amt);
+    /* store page (admin's manage view): over the limit is allowed — the order goes to the admin as a deposit request, decided there (Armen 2026-12-20) */
+    if (!/Admin\.dc\.html/.test(location.pathname)) { window.nofaDep.lastOver = Math.round((U + amt - L) * 100) / 100;
+      return cfm("Պատվերը (" + money(amt) + ") գերազանցում է դեպոզիտի մնացած սահմանը (" + money(R) + " · սահման " + money(L) + ", արդեն դեպոզիտով " + money(U) + ")՝ " + money(U + amt - L) + "-ով։\nՈւղարկե՞լ որպես դեպոզիտի խնդրանք։ Թույլատրել թե ոչ՝ կորոշեք ադմինում։").then(function (y) { return y ? "over" : false; }); }
     return ask("Պատվերը (" + money(amt) + ") գերազանցում է դեպոզիտի մնացած սահմանը (" + money(R) + " · սահման " + money(L) + ", արդեն դեպոզիտով " + money(U) + ")։\nՆոր սահման այս խանութի համար, $ (պետք է առնվազն " + need + "):", String(need)).then(function (v) {
       if (v == null || v === false) { return false; } var n = Math.round(+String(v).replace(/[^0-9.]/g, "") || 0); if (n < need) { if (window.nofaAlert) { window.nofaAlert("⚠ Սահմանը պետք է լինի առնվազն $" + need + "։ Պատվերը չնշվեց որպես դեպոզիտ։"); } return false; }
       setLim(em, biz, n); return true; }); }
