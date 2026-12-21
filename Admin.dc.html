@@ -183,7 +183,7 @@ setInterval(upd,400);setTimeout(upd,300);})();</script>
   var TOP = window.top === window;
   var API = "api/api.php";
   var ADMIN_PAGE = /(Admin\.dc|Cost|Invoices|Map|Invite)\.html$/i.test(location.pathname);
-  var SHARED = /^noa-(accounts|orders|ws-orders(\|.*)?|chat(\|.*)?|cost-v2|inv2|invites(\|.*)?|drivers|paycfg|admin-ov|stock|stock-full|stock-pcs|soldout|apri-lots|prod|theme-sel|theme-dates|notify|cities|city-req|members\|.*|deposit\|.*|depsign\|.*|rewards\|.*|refs|geo|invoices|dlv)$/;
+  var SHARED = /^noa-(accounts|orders|ws-orders(\|.*)?|chat(\|.*)?|cost-v2|inv2|invites(\|.*)?|drivers|paycfg|admin-ov|stock|stock-full|stock-pcs|soldout|apri-lots|prod|theme-sel|theme-dates|notify|cities|city-req|members\|.*|deposit\|.*|depsign\|.*|rewards\|.*|refs|geo|invoices|dlv|resv-hist)$/;
   var META = "noa-sync-meta";
   function LG(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function LS(k, v) { try { if (v === null) { localStorage.removeItem(k); } else { localStorage.setItem(k, v); } } catch (e) {} }
@@ -2213,6 +2213,19 @@ window.azSet=function(d){z=Math.round(Math.min(1.6,Math.max(0.9,z+d))*100)/100;a
     b = document.createElement("section"); b.id = "stock-mon"; b.className = "card3d"; after.parentElement.insertBefore(b, after.nextSibling); draw(); if (!data) { load(); } }
   new MutationObserver(function () { mount(); }).observe(document.body, { childList: true, subtree: true }); setInterval(mount, 800);
   setInterval(function () { if (document.getElementById("stock-mon")) { load(); } else { push(); } }, 120000); setTimeout(push, 4000);
+})();
+</script>
+<script id="nofa-resv-mon">
+/* Statistics: daily record of warehouse vs stores vs production (Armen 2026-12-20) — Reserve.html?view=stats, data in noa-resv-hist (synced). */
+(function () { if (window.__nofaResvMon) { return; } window.__nofaResvMon = 1;
+  function onStats() { var n = document.querySelector("aside .wa-nav.on"); return !!(n && /Ստատիստիկա|Statistics/.test(n.textContent)); }
+  function mount() { var b = document.getElementById("resv-mon"); if (!onStats()) { if (b) { b.remove(); } return; }
+    var h = Array.prototype.find.call(document.querySelectorAll("h2"), function (x) { return /💰/.test(x.textContent); }); var card = h && h.closest(".card3d"); if (!card) { return; }
+    var after = document.getElementById("stock-mon") || document.getElementById("route-mon") || document.getElementById("city-mon") || card; if (b && b.previousElementSibling === after) { return; } if (b) { b.remove(); }
+    b = document.createElement("section"); b.id = "resv-mon"; b.className = "card3d";
+    b.innerHTML = '<iframe class="ext-frame" src="Reserve.html?embed=1&amp;view=stats" title="Պահեստ և արտադրություն՝ օր առ օր" style="display:block;width:100%;height:700px;border:0;background:transparent"></iframe>';
+    after.parentElement.insertBefore(b, after.nextSibling); }
+  new MutationObserver(function () { mount(); }).observe(document.body, { childList: true, subtree: true }); setInterval(mount, 800);
 })();
 </script>
 <script id="nofa-route-mon">
