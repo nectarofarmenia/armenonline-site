@@ -186,10 +186,11 @@ function row(x){var d=x.r?x.r.data:{},c=x.c,cl=x.cl,id=x.r?x.r.id:"acct:"+c.acct
    +'<button type="button" class="chev" data-tg aria-expanded="'+op+'" aria-controls="'+did+'" aria-label="'+esc(name)+' մանրամասներ"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div>'
    +'<div class="det" id="'+did+'"'+(op?'':' hidden')+'><div>'
    +'<div class="ad">'+esc(d.city||"")+(addr?' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)+'" target="_blank" rel="noopener">'+esc(addr)+'</a>':'')+'</div>'
-   +(cl&&cl.o?'<div class="stat">🧾 '+cl.o+' պատվեր · '+money(cl.rev)+(cl.last?' · վերջինը '+esc(cl.last):'')+(cl.dep?' · դեպոզիտ '+money(cl.dep):'')+'</div>':cl?'<div class="stat">🌐 Գրանցված է կայքում ('+esc(cl.em)+'), պատվեր դեռ չկա</div>':'')
+   +(cl&&cl.o?'<div class="stat">🧾 '+cl.o+' պատվեր · '+money(cl.rev)+(cl.last?' · վերջինը '+esc(cl.last):'')+(cl.dep?' · դեպոզիտ '+money(cl.dep):'')+'</div>':cl?'<div class="stat">'+(/\.pending@/.test(cl.em)?'🤝 «Մեծածախ գործընկերներ»-ում է, email դեռ չկա, պատվեր դեռ չկա':'🌐 Գրանցված է կայքում ('+esc(cl.em)+'), պատվեր դեռ չկա')+'</div>':'')
    +(d.status||d.note?'<div class="drv">🚚 Վարորդների նշում՝ '+esc({main:"⭐ հիմնական",target:"🎯 թիրախ",later:"⏳ հետո",no:"✕ ոչ"}[d.status]||"")+(d.note?' '+esc(d.note):'')+'</div>':'')
    +(x.r?'':'<div class="drv">Այս հաճախորդը դեռ խանութների ցուցակում չէ. փուլ ընտրելիս կավելանա։</div>')
-   +(c.stage!=="client"||!cl?'<div class="tools mkc"><button type="button" class="btn sm" data-mkc>🤝 Դարձնել հաճախորդ</button><span class="saved" data-mkcmsg role="status">'+(c.stage==="client"&&!cl?'Ապրանք ենք տալիս, բայց կայքում էջ դեռ չունի':'')+'</span></div>':'')
+   +(c.stage!=="client"||!cl?'<div class="tools mkc"><button type="button" class="btn sm" data-mkc>🤝 Դարձնել հաճախորդ</button><span class="saved" data-mkcmsg role="status">'+(c.stage==="client"&&!cl?'Ապրանք ենք տալիս, բայց «Մեծածախ գործընկերներ»-ում դեռ չէ':'')+'</span></div>'
+     :/\.pending@/.test(cl.em)?'<div class="tools mkc"><button type="button" class="btn lite sm" data-inv>✉ Հրավիրել email-ով</button><span class="saved" role="status">Email դեռ չունի. հրավերով խանութը կմտնի իր էջ</span></div>':'')
    +(function(){var L=smpOf(x.r);if(!L.length)return "";var v=L.reduce(function(a,s){return a+(+s.val||0);},0);
       return '<details class="smp"><summary>🎁 Փորձնական՝ '+L.length+' անգամ · '+money(v)+'</summary><ul>'+L.slice().reverse().map(function(s){return '<li>'+esc(String(s.at).slice(0,10))+' · '+esc(smpTxt(s.items))+' · <b>'+money(+s.val||0)+'</b>'+(s.note?' · '+esc(s.note):'')+' <button type="button" class="lnk" data-smpback="'+esc(s.id)+'">↩ Չեղարկել</button></li>';}).join("")+'</ul></details>';})()
    +'<button type="button" class="btn lite sm" data-smpopen>🎁 Տալ փորձնական ապրանք</button>'
@@ -225,20 +226,25 @@ function saveAddr(art,inp){var x=rowOf(art);if(!x)return;var a=inp.value.trim().
     msg.textContent="Հասցեն պահված է";delete TRIED[a];FIT="";draw();}).catch(function(){msg.textContent="⚠ Չպահվեց";});}
 /* «Make customer» (Armen 2026-12-20): the store agreed — stage «we supply», drivers see it as a partner,
    and the admin's «New customer & invite» form opens filled from this row (he adds the email) and links the new account back to the row */
-function mkClient(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("[data-mkcmsg]"),d=x.r?x.r.data:{},old=x.c.stage;
+function mkClient(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("[data-mkcmsg]"),d=x.r?x.r.data:{},old=x.c.stage,acc=null;
   var log=((x.r&&x.r.data.crm&&x.r.data.crm.log)||[]).slice(-29);if(old!=="client")log.push({at:new Date().toISOString(),t:SL[old]+" → "+SL.client+" (համաձայնեց)"});
+  var a=String(d.addr||""),pp=a.split(",").map(function(t){return t.trim();}),z=((a.match(/\b\d{5}\b/g)||[]).slice(1).pop()||(/,/.test(a)&&(a.match(/\b\d{5}(?=\D*$)/)||[])[0])||""),who=String(x.c.who||"").replace(/\s*[\/(].*$/,"").trim().split(/\s+/);
+  var same=x.r?(ROWS||[]).filter(function(y){return y.id!==x.r.id&&nrm(y.data.name)===nrm(d.name);}).length:0,city=d.city||cityOf(x)||(pp[1]||"");
+  var pre={ty:"biz",biz:(d.name||"")+(same&&city?" – "+city:""),first:who[0]||"",last:who.slice(1).join(" "),phone:x.c.tel||"",addr:pp[0]||a,city:city,zip:z,lang:"en"};
   msg.textContent="Պահվում է…";
   putCrm(x,{stage:"client",pri:true,log:log}).then(function(){var r=x.r||(ROWS||[]).filter(function(y){return y.id==="p"+slug(x.cl.name+"-"+(x.cl.addr||x.cl.em));})[0];
       if(r&&r.data.status!=="main"){r.data.status="main";return api("apri_pr_put",{id:r.id,data:{status:"main"}});}})
+   .then(function(){if(x.cl)return;
+      /* the store is in «Wholesale partners» at once, without an email yet (placeholder like the imported phone-order stores); the invite form later moves it to the real email */
+      return api("cinvite",{acc:{type:"biz",email:slug(pre.biz)+".pending@nectarofarmenia.com",biz:pre.biz,first:pre.first,last:pre.last,contact:(pre.first+" "+pre.last).trim(),role:"Owner",phone:pre.phone,addr:pre.addr,city:pre.city,zip:pre.zip},noEmail:1,send:false,lang:"en"})
+        .then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||"cinvite");acc=j;var A=J("noa-accounts",{});A[j.key]=Object.assign({},A[j.key]||{},j.acct);try{localStorage.setItem("noa-accounts",JSON.stringify(A));}catch(e){}
+          return putCrm(x,{acct:String(j.acct.email).toLowerCase()});});})
    .then(function(){OPEN[x.r?x.r.id:"acct:"+x.c.acct]=1;draw();if(x.cl)return;
       var P=null;try{P=window.parent&&window.parent!==window&&window.parent.nofaCustInvite;}catch(e){}
       var m2=document.querySelector('.st[data-id="'+(window.CSS&&CSS.escape?CSS.escape(x.r.id):x.r.id)+'"] [data-mkcmsg]');
-      if(!P){if(m2)m2.textContent="✓ Հաճախորդ է։ Կայքի էջ ստեղծելու համար բացեք Ադմին → Խանութներ և սեղմեք նորից։";return;}
-      var a=String(d.addr||""),pp=a.split(",").map(function(t){return t.trim();}),z=((a.match(/\b\d{5}\b/g)||[]).slice(1).pop()||(/,/.test(a)&&(a.match(/\b\d{5}(?=\D*$)/)||[])[0])||""),who=String(x.c.who||"").replace(/\s*[\/(].*$/,"").trim().split(/\s+/);
-      var same=(ROWS||[]).filter(function(y){return y.id!==x.r.id&&nrm(y.data.name)===nrm(d.name);}).length,city=d.city||cityOf(x)||(pp[1]||"");
-      if(m2)m2.textContent="✓ Հաճախորդ է։ Լրացրեք email-ը բացված ձևում՝ կայքում նրա էջը ստեղծելու համար։";
-      P({ty:"biz",biz:d.name+(same&&city?" – "+city:""),first:who[0]||"",last:who.slice(1).join(" "),phone:x.c.tel||"",addr:pp[0]||a,city:city,zip:z,lang:"en",
-        onDone:function(em){putCrm({r:x.r,c:Object.assign({},x.c,{stage:"client"}),cl:null},{acct:String(em||"").toLowerCase(),stage:"client"},function(){setTimeout(function(){draw();},300);});}});})
+      if(m2)m2.textContent="✓ Հաճախորդ է և «Մեծածախ գործընկերներ»-ում է։"+(P?" Email-ը գրեք բացված ձևում՝ հրավեր ուղարկելու համար (կարող եք նաև հետո)։":"");
+      if(!P)return;
+      P(Object.assign({},pre,{onDone:function(em){putCrm({r:x.r,c:Object.assign({},x.c,{stage:"client"}),cl:null},{acct:String(em||"").toLowerCase(),stage:"client"},function(){setTimeout(function(){draw();},300);});}}));})
    .catch(function(e){msg.textContent="⚠ Չպահվեց"+(e&&e.message?" ("+e.message+")":"");});}
 function giveSample(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("[data-smpmsg]"),items=[];
   SP.forEach(function(p){var q=Math.round(+(art.querySelector('[data-sq="'+p[0]+'"]').value)||0);if(q<=0)return;var u=art.querySelector('[data-su="'+p[0]+'"]').value;items.push(u==="pcs"?[p[0],0,q]:[p[0],q,0]);});
@@ -262,6 +268,11 @@ function bind(){document.querySelectorAll("#pipe [data-st]").forEach(function(b)
     var so=art.querySelector("[data-smpopen]"),sf=art.querySelector(".smpF");if(so&&sf){so.onclick=function(){sf.hidden=!sf.hidden;if(!sf.hidden)sf.querySelector("input").focus();};
       art.querySelector("[data-smpx]").onclick=function(){sf.hidden=true;};art.querySelector("[data-smpsave]").onclick=function(){giveSample(art);};}
     var mb=art.querySelector("[data-mkc]");if(mb)mb.onclick=function(){mkClient(art);};
+    var ib=art.querySelector("[data-inv]");if(ib)ib.onclick=function(){var x=rowOf(art),P=null;try{P=window.parent&&window.parent!==window&&window.parent.nofaCustInvite;}catch(e){}if(!x||!x.cl)return;
+      var A=J("noa-accounts",{}),a=null;Object.keys(A).forEach(function(k){if(A[k]&&String(A[k].email||"").toLowerCase()===x.cl.em)a=A[k];});a=a||{};
+      if(!P){ib.nextElementSibling.textContent="Բացեք Ադմին → Խանութներ՝ հրավիրելու համար";return;}
+      P({ty:"biz",biz:a.biz||x.cl.name,first:a.first||"",last:a.last||"",phone:a.phone||x.c.tel||"",addr:a.addr||"",city:a.city||"",zip:a.zip||"",lang:"en",
+        onDone:function(em){putCrm({r:x.r,c:x.c,cl:null},{acct:String(em||"").toLowerCase()},function(){setTimeout(draw,300);});}});};
     var ai=art.querySelector("[data-addr]");if(ai)ai.addEventListener("change",function(){saveAddr(art,ai);});
     art.querySelectorAll("[data-smpback]").forEach(function(b){b.onclick=function(){backSample(art,b.getAttribute("data-smpback"),b);};});
     art.querySelector("[data-star]").onclick=function(){var b=this,v=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(v));b.textContent=v?"⭐":"☆";save(art);};});}
