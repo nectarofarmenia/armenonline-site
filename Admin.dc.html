@@ -766,6 +766,7 @@ input,select,textarea{box-shadow:inset 0 2px 5px rgba(60,40,0,.16)}
 <div class="pl-bar"><i style="width: {{p.w}}; background: {{p.bc}}"></i><b style="left: {{p.mw}}"></b></div>
 <div class="pl-nums"><div><b class="pl-v">{{p.qty}}</b><span>տուփ պահեստում</span></div><div><b class="pl-v">{{p.need}}</b><span>տուփ պատվերներ</span></div><div><b class="pl-v">{{p.min}}</b><span>տուփ նվազագույն</span></div></div>
 </div></sc-for></div>
+<iframe class="ext-frame" src="Reserve.html?embed=1" title="Պահուստ և արտադրության ժամանակացույց" style="display: block; width: 100%; height: 1200px; border: 0; background: transparent; margin-top: 14px"></iframe>
 </sc-if>
 <sc-if value="{{whTProd}}" hint-placeholder-val="{{false}}">
 <div class="apl"><div class="apl-h"><span class="apl-dot" style="background: {{apC}}"></span><b>🔗 Chef Apri</b><span class="apl-st">{{apSt}}</span><button type="button" onClick="{{apNow}}" class="ad-btn ad-btn-l" style="margin-left: auto">↻ Թարմացնել հիմա</button></div>
@@ -793,6 +794,7 @@ input,select,textarea{box-shadow:inset 0 2px 5px rgba(60,40,0,.16)}
 <sc-if value="{{whHasLog}}" hint-placeholder-val="{{false}}"><div class="wh-log"><sc-for list="{{whLog}}" as="r" hint-placeholder-count="5"><div><span>{{r.d}}</span><b>{{r.n}}</b><span>+{{r.q}} հատ</span><span class="wh-src">{{r.src}}</span><button type="button" onClick="{{r.del}}" title="Ջնջել">✕</button></div></sc-for></div></sc-if>
 </div>
 </sc-if>
+<iframe class="ext-frame" src="Reserve.html?embed=1" title="Պահուստ և արտադրության ժամանակացույց" style="display: block; width: 100%; height: 1200px; border: 0; background: transparent; margin-top: 14px"></iframe>
 </sc-if>
 
 <sc-if value="{{tab2}}" hint-placeholder-val="{{false}}">

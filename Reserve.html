@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Պահուստ և արտադրության ժամանակացույց · Nectar of Armenia</title>
+<style>
+:root{--g:#1D5545;--g2:#2C7A5F;--gold:#EBA93A;--ink:#1E2A24;--mut:#5C6660;--line:#E6DDCA;--bg:#F7F3EA;--red:#B03A2E;--redbg:#FBEDEA;--amb:#7A5200;--ambbg:#FFF4DA;--okbg:#EAF4EE}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,"Noto Sans Armenian",system-ui,sans-serif}
+html.emb,html.emb body{background:transparent}
+.wrap{max-width:1180px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font:600 24px Fraunces,"Noto Serif Armenian",serif;color:var(--g)}h2{margin:0;font:600 19px Fraunces,"Noto Serif Armenian",serif;color:var(--g)}
+p{margin:0}.mut{color:var(--mut);font-size:13.5px}
+.cfg{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.cfg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:800;color:#3E4A44}
+.cfg input{width:92px;min-height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kp div{border-radius:14px;padding:12px;background:var(--okbg)}.kp b{display:block;font:600 22px Fraunces,serif;color:var(--g)}.kp span{font-size:12.5px;color:var(--mut)}
+.kp .bad{background:var(--redbg)}.kp .bad b{color:var(--red)}.kp .warn{background:var(--ambbg)}.kp .warn b{color:var(--amb)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:9px 8px;border-bottom:1px solid #EFE8D8;text-align:left;font-size:14px;vertical-align:middle}
+th{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;background:#FBF8F1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.st{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.st.ok{background:var(--okbg);color:#256445}.st.warn{background:var(--ambbg);color:var(--amb)}.st.bad{background:var(--redbg);color:var(--red)}
+.tl{display:flex;flex-direction:column;gap:8px}
+.ev{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:#fff}
+.ev.now{border-color:#E8A49A;background:var(--redbg)}.ev.soon{border-color:#EBC77A;background:var(--ambbg)}
+.ev .d{font-weight:800;color:var(--g)}.ev .q{font:600 18px Fraunces,serif;color:var(--g);white-space:nowrap}
+.ev small{display:block;color:var(--mut);font-size:12.5px}
+details{border-top:1px solid #EFE8D8;padding-top:8px}summary{cursor:pointer;font-weight:800;color:var(--g)}
+.stores{display:flex;flex-direction:column;gap:6px;margin-top:8px}.stores div{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;border-bottom:1px dashed #EFE8D8;padding:4px 0}
+button.b{min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--g);background:#fff;color:var(--g);font:800 14px inherit;font-family:inherit;cursor:pointer}
+@media (max-width:640px){.ev{grid-template-columns:1fr auto}.ev .d{grid-column:1/-1}}
+@media print{.cfg,button{display:none}}
+</style>
+</head>
+<body>
+<script>if(/[?&]embed=1/.test(location.search)){document.documentElement.classList.add("emb");}</script>
+<main class="wrap" id="app" aria-live="polite"></main>
+<script>
+(function(){
+/* Reserve & production schedule (Armen 2026-12-20):
+   the warehouse must always hold, for every product, as much as the stores have from us (so any store can re-order at any moment)
+   PLUS a separate reserve for website sales. From the sales pace it lists, in date order, what to produce, when and how much,
+   so the warehouse never runs short. Everything is computed from the admin's own data (stock, store orders, phone orders, website orders). */
+function J(k,d){try{var v=JSON.parse(localStorage.getItem(k)||"null");return v==null?d:v;}catch(e){return d;}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function nrm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9\u0531-\u0587]+/g,"");}
+var SLOT=["gata","khash","khbroth","khset","khinkali","pelmeni","blinchik","kufta","kiev","chcut","beefcut"];
+var COSTID={gata:"gata",khash:"khash",khbroth:"khash",khset:"khash",khinkali:"khinkali",pelmeni:"pelmeni",blinchik:"blinchik",kufta:"kufta",kiev:"kiev",chcut:"chcut",beefcut:"beefcut"};
+var NAME={gata:"Գաթա",khash:"Խաշ",khbroth:"Խաշի արգանակ",khset:"Խաշի հավաքածու",khinkali:"Խինկալի",pelmeni:"Պելմենի",blinchik:"Բլինչիկ",kufta:"Միջուկով քուֆթա",kiev:"Կիևյան կոտլետ",chcut:"Հավի կոտլետ",beefcut:"Տավարի կոտլետ"};
+var DEFPP={gata:12,khash:1,khbroth:1,khset:1,khinkali:10,pelmeni:35,blinchik:10,kufta:10,kiev:6,chcut:6,beefcut:6};
+var RETAIL_ONLY={khash:1,khbroth:1,khset:1}; /* khash is never sold wholesale */
+var CFG0={win:60,web:2,cyc:7,lead:2,hor:28};
+function cfg(){var c=Object.assign({},CFG0,J("noa-resv-cfg",{}));Object.keys(CFG0).forEach(function(k){c[k]=Math.max(k==="lead"?0:1,Math.round(+c[k]||CFG0[k]));});return c;}
+function today(){var d=new Date();d.setHours(0,0,0,0);return d;}
+function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function addD(d,n){var x=new Date(d.getTime());x.setDate(x.getDate()+n);return x;}
+function dOf(s){var m=String(s||"").match(/^(\d{4})-(\d\d)-(\d\d)/);if(!m)return null;return new Date(+m[1],+m[2]-1,+m[3]);}
+var MO=["հունվ","փետր","մարտ","ապր","մայիս","հունիս","հուլիս","օգոստ","սեպտ","հոկտ","նոյ","դեկտ"],WD=["Կիր","Երկ","Երք","Չրք","Հնգ","Ուրբ","Շբթ"];
+function fd(d){return WD[d.getDay()]+" · "+d.getDate()+" "+MO[d.getMonth()];}
+
+function packPcs(){var P=(J("noa-cost-v2",{}).prod)||[],M={};SLOT.forEach(function(s){var id=COSTID[s],p=null;P.forEach(function(x){if(x&&x.id===id)p=x;});M[s]=(p&&+p.packPcs>0)?+p.packPcs:DEFPP[s];if(s==="khbroth"||s==="khset")M[s]=1;});return M;}
+function bizName(em){var A=J("noa-accounts",{});for(var k in A){var a=A[k];if(a&&String(a.email||"").toLowerCase()===em&&a.biz)return a.biz;}return em;}
+
+/* every sale as {d, w (store?), store, s (slot), pcs, open (not delivered yet, still to take out)} */
+function events(PP){var E=[],T=today(),C=J("noa-cost-v2",{}),P=C.prod||[];
+  (C.calls||[]).forEach(function(c){if(!c||!c.lines)return;var d=dOf(c.ddate)||dOf(c.date);if(!d)return;var w=c.type==="w";
+    c.lines.forEach(function(l){var p=P[+l[0]];if(!p)return;var s=SLOT.indexOf(p.id);if(s<0)return;var q=+l[2]||0;if(!q)return;var pcs=+l[1]===1?q:q*PP[SLOT[s]];
+      E.push({d:d,w:w,store:w?String(c.name||"").trim():"",s:s,pcs:pcs,open:!c.past&&!c.book&&d>=T,src:"phone"});});});
+  for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(!key||key.indexOf("noa-ws-orders|")!==0||key==="noa-ws-orders|demo")continue;var nm=bizName(key.slice(14));
+    if(/app review|demo/i.test(nm))continue;
+    J(key,[]).forEach(function(o){if(!o||o.imported||o.ap==="cancelled"||o.ap==="rejected"||o.ap==="pending"&&!o.reqDate)return;var d=dOf(o.reqDate)||dOf(o.date);if(!d)return;
+      (o.items||[]).forEach(function(x){var s=+x[0];if(!SLOT[s])return;var q=+x[1]||0;if(!q)return;var pcs=o.pack==="pcs"?q:q*PP[SLOT[s]];
+        E.push({d:d,w:true,store:o.locName||nm,s:s,pcs:pcs,open:o.st!==2&&o.ap==="approved",src:"store"});});});}
+  J("noa-orders",[]).forEach(function(o){if(!o||!o.items)return;var d=dOf(o.day)||dOf(o.date);if(!d)return;var done=/delivered|done|completed/.test(String(o.status||""));
+    o.items.forEach(function(x){var s=+x[0];if(!SLOT[s])return;var q=+x[1]||0;if(!q)return;E.push({d:d,w:false,store:"",s:s,pcs:q*PP[SLOT[s]],open:!done&&d>=T,src:"site"});});});
+  return E;}
+
+function plan(){var c=cfg(),PP=packPcs(),T=today(),E=events(PP),S=J("noa-stock",null),L=J("noa-stock-pcs",null);
+  if(!Array.isArray(S)||S.length!==11)S=[0,0,0,0,0,0,0,0,0,0,0];if(!Array.isArray(L)||L.length!==11)L=[0,0,0,0,0,0,0,0,0,0,0];
+  var since=addD(T,-c.win),since28=addD(T,-28),rows=[],ev=[];
+  SLOT.forEach(function(id,s){var pp=PP[id];
+    /* what each store holds from us: its last order of this product within the window */
+    var last={};E.forEach(function(e){if(e.s!==s||!e.w||!e.store||e.d<since||RETAIL_ONLY[id])return;var k=nrm(e.store);var r=last[k];if(!r||e.d>r.d||+e.d===+r.d&&e.pcs>r.pcs){last[k]={d:e.d,pcs:e.pcs,n:e.store};}});
+    var stores=Object.keys(last).map(function(k){return last[k];}).sort(function(a,b){return b.pcs-a.pcs;});
+    var storeRes=stores.reduce(function(a,x){return a+x.pcs;},0);
+    var web28=0,all28=0,openQ=0;E.forEach(function(e){if(e.s!==s)return;if(e.d>=since28&&e.d<=T){all28+=e.pcs;if(!e.w)web28+=e.pcs;}if(e.open)openQ+=e.pcs;});
+    var webRes=Math.ceil(web28/28*7*c.web);var daily=all28/28;
+    var stock=(+S[s]||0)*pp+(+L[s]||0);var avail=stock-openQ;var target=storeRes+webRes;
+    if(!storeRes&&!webRes&&!stock&&!openQ&&!all28)return;
+    var gap=target-avail;var batch=Math.max(pp,Math.ceil(daily*c.cyc/pp)*pp);
+    var status=gap>0?"bad":(daily>0&&(avail-target)/daily<=c.lead+1?"warn":"ok");
+    rows.push({id:id,name:NAME[id],pp:pp,stock:stock,openQ:openQ,avail:avail,storeRes:storeRes,webRes:webRes,target:target,gap:gap,daily:daily,stores:stores,status:status});
+    /* schedule: walk forward day by day, using the daily pace; whenever the free stock would fall below the reserve within the lead time, produce */
+    var free=avail,made=0;for(var k=0;k<=c.hor;k++){var day=addD(T,k);var need=target-(free-daily*c.lead);
+      if(need>0){var q=Math.ceil(Math.max(need,0)/pp)*pp+(daily>0?batch:0);q=Math.max(q,pp);
+        ev.push({d:day,id:id,name:NAME[id],q:q,pp:pp,now:k===0&&gap>0,why:k===0&&gap>0?"Հիմա պակաս է "+Math.ceil(gap/pp)+" տուփ (պետք է "+Math.ceil(target/pp)+", ազատ կա "+Math.max(0,Math.floor(avail/pp))+")":"Պահուստը կհասնի նվազագույնին ≈ "+fd(addD(day,c.lead))});
+        free+=q;made++;if(made>8)break;}
+      free-=daily;}
+  });
+  ev.sort(function(a,b){return a.d-b.d||b.q-a.q;});
+  return {c:c,rows:rows,ev:ev,T:T};}
+
+function pk(pcs,pp){var p=Math.floor(Math.max(0,pcs)/pp),r=Math.round(Math.max(0,pcs)-p*pp);return pp>1?(p+" տուփ"+(r?" + "+r+" հատ":"")):(Math.round(pcs)+" հատ");}
+function render(){var R=plan(),c=R.c,h="";
+  var bad=R.rows.filter(function(r){return r.status==="bad";}).length,warn=R.rows.filter(function(r){return r.status==="warn";}).length,nowN=R.ev.filter(function(e){return +e.d===+R.T;}).length;
+  h+='<section class="card"><h1>🏭 Պահուստ և արտադրության ժամանակացույց</h1><p class="mut">Պահեստում միշտ պետք է լինի այնքան, որքան խանութներն ունեն մեզանից (որ ցանկացած պահի կարողանան նորից պատվիրել) + առանձին պահուստ կայքի վաճառքի համար։ Ժամանակացույցը հաշվվում է ավտոմատ՝ պահեստի մնացորդից, բաց պատվերներից և վաճառքի տեմպից։</p>'
+   +'<div class="kp"><div class="'+(bad?"bad":"")+'"><b>'+bad+'</b><span>ապրանք՝ պահուստից պակաս</span></div><div class="'+(warn?"warn":"")+'"><b>'+warn+'</b><span>շուտով կպակասի</span></div><div class="'+(nowN?"bad":"")+'"><b>'+nowN+'</b><span>արտադրել այսօր</span></div><div><b>'+R.ev.length+'</b><span>արտադրություն առաջիկա '+c.hor+' օրում</span></div></div>'
+   +'<div class="cfg" role="group" aria-label="Կարգավորումներ"><label>Խանութի վերջին պատվերը (օր)<input type="number" min="7" max="365" data-c="win" value="'+c.win+'"></label><label>Կայքի պահուստ (շաբաթ)<input type="number" min="1" max="12" data-c="web" value="'+c.web+'"></label><label>Մեկ արտադրությունը ծածկում է (օր)<input type="number" min="1" max="60" data-c="cyc" value="'+c.cyc+'"></label><label>Արտադրության ժամանակ (օր)<input type="number" min="0" max="14" data-c="lead" value="'+c.lead+'"></label><label>Ժամանակացույց (օր)<input type="number" min="7" max="90" data-c="hor" value="'+c.hor+'"></label></div></section>';
+  h+='<section class="card"><h2>📅 Երբ և որքան արտադրել</h2>'+(R.ev.length?'<div class="tl">'+R.ev.map(function(e){var soon=!e.now&&(e.d-R.T)<=3*864e5;return '<div class="ev'+(e.now?' now':(soon?' soon':''))+'"><span class="d">'+(+e.d===+R.T?"Այսօր":fd(e.d))+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(e.why)+'</small></span><span class="q">'+pk(e.q,e.pp)+'</span></div>';}).join("")+'</div>':'<p class="mut">Առաջիկա '+c.hor+' օրում պակաս չի սպասվում։</p>')+'</section>';
+  h+='<section class="card"><h2>📦 Ապրանքներ՝ պահեստ, խանութներ, կայք</h2><div class="tw"><table><thead><tr><th>Ապրանք</th><th class="n">Պահեստում</th><th class="n">Բաց պատվերներ</th><th class="n">Խանութներում</th><th class="n">Կայքի պահուստ</th><th class="n">Պետք է միշտ լինի</th><th class="n">Օրական վաճառք</th><th>Վիճակ</th></tr></thead><tbody>'
+   +R.rows.map(function(r){var stL={ok:"✓ Բավարար",warn:"⚠ Շուտով",bad:"✕ Պակաս "+pk(r.gap,r.pp)}[r.status];
+     return '<tr><td><b>'+esc(r.name)+'</b>'+(r.stores.length?'<details><summary>'+r.stores.length+' խանութ</summary><div class="stores">'+r.stores.map(function(x){return '<div><span>'+esc(x.n)+' <span class="mut">· '+fd(x.d)+'</span></span><b>'+pk(x.pcs,r.pp)+'</b></div>';}).join("")+'</div></details>':'')+'</td><td class="n">'+pk(r.stock,r.pp)+'</td><td class="n">'+pk(r.openQ,r.pp)+'</td><td class="n">'+pk(r.storeRes,r.pp)+'</td><td class="n">'+pk(r.webRes,r.pp)+'</td><td class="n"><b>'+pk(r.target,r.pp)+'</b></td><td class="n">'+(r.daily?(r.daily>=r.pp?(r.daily/r.pp).toFixed(1)+" տուփ":r.daily.toFixed(1)+" հատ"):"—")+'</td><td><span class="st '+r.status+'">'+stL+'</span></td></tr>';}).join("")
+   +'</tbody></table></div><p class="mut">«Խանութներում»՝ յուրաքանչյուր խանութի վերջին պատվերը այդ ապրանքից (վերջին '+c.win+' օրում)։ «Կայքի պահուստ»՝ կայքի վերջին 4 շաբաթվա միջին շաբաթական վաճառքը × '+c.web+' շաբաթ։ Խաշը խանութներին չի վաճառվում, ուստի դրա համար միայն կայքի պահուստն է։</p></section>';
+  document.getElementById("app").innerHTML=h;
+  document.querySelectorAll("[data-c]").forEach(function(inp){inp.addEventListener("change",function(){var o=J("noa-resv-cfg",{});o[inp.getAttribute("data-c")]=+inp.value;try{localStorage.setItem("noa-resv-cfg",JSON.stringify(o));}catch(e){}render();});});
+  post();}
+var lastH=0;function post(){if(!/emb/.test(document.documentElement.className))return;var h=Math.ceil(document.getElementById("app").getBoundingClientRect().bottom+window.scrollY)+8;if(Math.abs(h-lastH)>4){lastH=h;try{parent.postMessage({nofaH:h,page:"Reserve.html"},"*");}catch(x){}}}
+render();setInterval(post,600);
+var sig="";setInterval(function(){var k=(localStorage.getItem("noa-stock")||"")+(localStorage.getItem("noa-stock-pcs")||"")+(localStorage.getItem("noa-orders")||"").length;if(k!==sig){if(sig){render();}sig=k;}},5000);
+window.addEventListener("storage",function(){render();});
+})();
+</script>
+<script src="a11y.js?v=6" defer></script>
+</body>
+</html>
