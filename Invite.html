@@ -324,7 +324,7 @@ function sendBox(x,fresh){var lk=linkOf(x);var ph=String(x.phone||"").replace(/[
 function grab(){["biz","bizType","first","last","phone","email","addr","city","zip","permit","lg"].forEach(function(k){var el=document.getElementById("f_"+k);if(el){V.f[k]=el.value.trim();}});}
 function mark(id,via){var L=invs();L.forEach(function(x){if(x.id===id){x.sentVia=via;x.sentAt=new Date().toISOString();}});saveInvs(L);}
 document.addEventListener("click",function(e){var b;
-  if((b=e.target.closest("[data-t]"))){grab();V.t=b.getAttribute("data-t");V.sent=null;V.err="";render();var f=document.getElementById(V.t==="w"?"f_biz":"f_first");if(f){f.focus();}return;}
+  if((b=e.target.closest("[data-t]"))){grab();V.t=b.getAttribute("data-t");try{parent.postMessage({nofaCuT:V.t},"*");}catch(x){} /* the admin list below shows the same type (Armen 2026-12-20) */V.sent=null;V.err="";render();var f=document.getElementById(V.t==="w"?"f_biz":"f_first");if(f){f.focus();}return;}
   if((b=e.target.closest("[data-via]"))){var id=b.getAttribute("data-id"),via=b.getAttribute("data-via");setTimeout(function(){mark(id,via);render();},300);return;}
   if((b=e.target.closest("[data-prof]"))){var pk=b.getAttribute("data-prof");if(window.parent!==window){try{parent.postMessage({nofaProf:pk},"*");}catch(x){}}else{location.href="Cost.html?cp="+encodeURIComponent(pk);}return;}
   if(!(b=e.target.closest("[data-a]"))){return;}var a=b.getAttribute("data-a");
