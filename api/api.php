@@ -1572,7 +1572,7 @@ switch ($a) {
     if ($no === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) { out(['ok' => false, 'err' => 'bad']); }
     $CF = json_decode((kv_get($db, '__ordconf') ?: ['v' => '{}'])['v'], true) ?: []; $rec = ['day' => $day, 'slot' => $slot, 'at' => gmdate('c'), 'mail' => false, 'to' => $to];
     $m = mail_cfg($db); $err = null;
-    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'no_email'; }
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL) || preg_match('/\.pending@/i', $to)) { $err = 'no_email'; } /* placeholder of a store without e-mail */
     elseif (empty($m['user'])) { $err = 'no_mail'; }
     else {
       $dt = DateTime::createFromFormat('Y-m-d', $day, new DateTimeZone('America/Los_Angeles'));
