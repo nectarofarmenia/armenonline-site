@@ -2697,6 +2697,7 @@ aside.sum-card .as-ttl{background:#1D5545 !important;margin:-10px -10px 6px !imp
       b.disabled = false; b.textContent = "Ստեղծել էջը և հրավիրել";
       if (!j || !j.ok) { er.textContent = j && j.err === "auth" ? "Մուտքի ժամկետը լրացել է. մուտք գործեք նորից։" : (j && j.err === "email" ? "Email-ը սխալ է։" : "Չստացվեց։ Ստուգեք կապը և փորձեք նորից։"); return; }
       var A = J("noa-accounts", {}); A[j.key] = Object.assign({}, A[j.key] || {}, j.acct); try { localStorage.setItem("noa-accounts", JSON.stringify(A)); } catch (e) {}
+      if (CB) { try { CB(j.acct.email, j.key); } catch (e) {} CB = null; }
       var who = nm(j.acct), res = document.getElementById("ci-res");
       if (j.has) { res.innerHTML = '<div class="ok"><b>✓ ' + esc(who) + '-ի տվյալները թարմացվեցին։</b><span>Այս email-ով հաշիվն արդեն ունի գաղտնաբառ. հաճախորդը կարող է մուտք գործել իր էջ։</span></div>'; return; }
       var txt = (f.lang === "en") ? ("Hello" + (who ? " " + who : "") + ", Nectar of Armenia has created an account for you where you can see all your orders and invoices. Open the link and choose your password (valid for 14 days).") : "Բարև" + (who ? " " + who : "") + ", Nectar of Armenia-ն ձեզ համար ստեղծել է էջ, որտեղ կտեսնեք ձեր բոլոր գնումները և հաշիվները։ Բացեք հղումը և ընտրեք ձեր գաղտնաբառը (գործում է 14 օր).";
@@ -2708,7 +2709,8 @@ aside.sum-card .as-ttl{background:#1D5545 !important;margin:-10px -10px 6px !imp
         + '<span style="font-size:13px">Հիմա կարող եք «Հաշիվներ» բաժնում մուտքագրել նրա պատվերները. նա դրանք կտեսնի իր էջում։</span></div>';
     }).catch(function () { b.disabled = false; b.textContent = "Ստեղծել էջը և հրավիրել"; er.textContent = "Կապ չկա սերվերի հետ։"; });
   }
-  window.nofaCustInvite = open;
+  var CB = null; /* Stores page «Make customer» (Armen 2026-12-20): opens this form filled from the store row, then links the row to the new account */
+  window.nofaCustInvite = function (pre) { pre = pre || {}; if (pre.ty) { ty = pre.ty; } CB = typeof pre.onDone === "function" ? pre.onDone : null; open(pre); };
   function anc() { var L = document.querySelectorAll(".cu-hero"); for (var i = 0; i < L.length; i++) { if (L[i].offsetParent && /CRM/.test(L[i].innerText || "")) { return L[i]; } } return null; }
   function mount() { if (!document.getElementById("ci-css")) { var st = document.createElement("style"); st.id = "ci-css"; st.textContent = css; document.head.appendChild(st); } var a = anc(); if (!a || a.querySelector(".ci-open")) { return; } var row = a.firstElementChild || a; var bt = document.createElement("button"); bt.type = "button"; bt.className = "ci-open"; bt.textContent = "➕ Նոր հաճախորդ · հրավեր"; bt.addEventListener("click", function () { ty = "biz"; open({}); }); row.appendChild(bt); }
   setInterval(mount, 1500);
