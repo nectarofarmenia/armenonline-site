@@ -1822,8 +1822,9 @@ var cur = (function () { var hy = lang !== "en";
   var L = orders.filter(function (o) { var w = WS[o.no]; if (w && (w.ap === "cancelled" || w.ap === "rejected")) { return false; } var dOk = !!(o.dl && o.dl.s === "delivered"); return !dOk && o.st !== 4 && o.dayOff >= -1; }).sort(function (a, b) { return a.dayOff - b.dayOff; }).slice(0, 30).map(function (o) {
     var w = WS[o.no] || null, paid = o.pay === "paid" || (w && !!w.paid), n;
     /* same rule as the customer's page (PartnerAccount flowN) for wholesale; retail/phone: payment → confirmed → driver */
-    if (w) { if (w.await || ((w.payDue || w.auto) && !w.paid && !w.dep && w.st !== 2)) { n = 1; } /* a deposit order skips the payment step (2026-12-18) */ else if (w.ap === "pending" || w.ap === "proposed") { n = 2; } else if (w.st === 1) { n = 4; } else { n = 3; } }
-    else { n = !paid ? 1 : (ONW[o.no] ? 4 : 3); } /* «Ճանապարհին» only after the driver tapped the address in Chef Apri (Armen 2026-12-16) */
+    /* RULE (Armen 2026-12-20): when the admin confirms the day, the order moves on even if it is not paid (admOk) */ if (w && o.conf && !w.admOk && w.ap !== "cancelled" && w.ap !== "rejected") { (function (w0) { setTimeout(function () { var wx = wsAll.filter(function (x) { return x.o === w0; })[0]; if (wx && !wx.o.admOk) { setWs(wx.key, wx.ix, { admOk: true, admOkAt: new Date().toISOString(), ap: wx.o.ap === "pending" || wx.o.ap === "proposed" ? "approved" : wx.o.ap }); } }, 0); })(w); }
+    if (w) { if (w.await || ((w.payDue || w.auto) && !w.paid && !w.dep && !w.admOk && !o.conf && w.st !== 2)) { n = 1; } /* a deposit order skips the payment step (2026-12-18) */ else if (w.ap === "pending" || w.ap === "proposed") { n = 2; } else if (w.st === 1) { n = 4; } else { n = 3; } }
+    else { n = !paid && !o.conf ? 1 : (ONW[o.no] ? 4 : 3); } /* «Ճանապարհին» only after the driver tapped the address in Chef Apri (Armen 2026-12-16) */
     var isPick = o.fm === "pick"; /* pickup: no driver, the customer comes (2026-12-18) */
     var hasDrv = !isPick && o.drv >= 0 && DRVL[o.drv], dname = isPick ? (hy ? "🏬 Փիկափ" : "🏬 Pickup") + (o.pickAt ? " · " + String(o.pickAt).replace("T", " ").slice(0, 16) : "") : hasDrv ? DRVL[o.drv].name : (hy ? "Վարորդ նշանակված չէ" : "No driver yet");
     var onw = ONW[o.no] ? new Date(ONW[o.no]) : null, onwT = onw && !isNaN(onw) ? onw.toLocaleTimeString(hy ? "hy-AM" : "en-US", { hour: "numeric", minute: "2-digit" }) : "";
@@ -1846,6 +1847,7 @@ var cur = (function () { var hy = lang !== "en";
           setO(o.i, { cday: cfDay, cslot: cfSlot, confAt: new Date().toISOString(), confMail: !!(j && j.ok), confErr: j && !j.ok ? (E[j.err] || String((j && j.err) || "")) : "", confSms: (j && j.rec && j.rec.sms) || "" });
           moveDay();
           /* confirming the day approves the order too, even when the customer has no e-mail/phone yet (Armen 2026-12-20) */ if (w && (w.ap === "pending" || w.ap === "proposed")) { var wq0 = wsAll.filter(function (x) { return x.o === w; })[0]; if (wq0) { setWs(wq0.key, wq0.ix, { ap: "approved", decidedAt: new Date().toISOString(), await: false }); } }
+          if (w) { var wq1 = wsAll.filter(function (x) { return x.o === w; })[0]; if (wq1) { setWs(wq1.key, wq1.ix, { admOk: true, admOkAt: new Date().toISOString(), await: false }); } }
           var D = Object.assign({}, st.cfDraft || {}); delete D[key]; self.setState({ cfDraft: D }); }); };
     /* Armen 2026-12-19: the admin picks the delivery day; it moves the order itself (Chef Apri driver list follows), with or without an e-mail */
     var moveDay = function () { var iso = new Date(cfDay + "T00:00:00").toISOString();
