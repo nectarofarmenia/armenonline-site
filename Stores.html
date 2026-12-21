@@ -230,12 +230,18 @@ function mkClient(art){var x=rowOf(art);if(!x)return;var msg=art.querySelector("
   var log=((x.r&&x.r.data.crm&&x.r.data.crm.log)||[]).slice(-29);if(old!=="client")log.push({at:new Date().toISOString(),t:SL[old]+" → "+SL.client+" (համաձայնեց)"});
   var a=String(d.addr||""),pp=a.split(",").map(function(t){return t.trim();}),z=((a.match(/\b\d{5}\b/g)||[]).slice(1).pop()||(/,/.test(a)&&(a.match(/\b\d{5}(?=\D*$)/)||[])[0])||""),who=String(x.c.who||"").replace(/\s*[\/(].*$/,"").trim().split(/\s+/);
   var same=x.r?(ROWS||[]).filter(function(y){return y.id!==x.r.id&&nrm(y.data.name)===nrm(d.name);}).length:0,city=d.city||cityOf(x)||(pp[1]||"");
-  var pre={ty:"biz",biz:(d.name||"")+(same&&city?" – "+city:""),first:who[0]||"",last:who.slice(1).join(" "),phone:x.c.tel||"",addr:pp[0]||a,city:city,zip:z,lang:"en"};
+  var pre={ty:"biz",biz:(d.name||""),first:who[0]||"",last:who.slice(1).join(" "),phone:x.c.tel||"",addr:pp[0]||a,city:city,zip:z,lang:"en"};
   msg.textContent="Պահվում է…";
   putCrm(x,{stage:"client",pri:true,log:log}).then(function(){var r=x.r||(ROWS||[]).filter(function(y){return y.id==="p"+slug(x.cl.name+"-"+(x.cl.addr||x.cl.em));})[0];
       if(r&&r.data.status!=="main"){r.data.status="main";return api("apri_pr_put",{id:r.id,data:{status:"main"}});}})
    .then(function(){if(x.cl)return;
       /* the store is in «Wholesale partners» at once, without an email yet (placeholder like the imported phone-order stores); the invite form later moves it to the real email */
+      /* same store name already a customer (another branch): this row becomes a branch of that account, not a second store (Armen 2026-12-20, Aroma) */
+      var sib=null;if(x.r){joined().some(function(y){if(y.r&&y.r.id!==x.r.id&&y.cl&&nrm(y.r.data.name)===nrm(d.name)){sib=y;return true;}return false;});}
+      if(sib){var A0=J("noa-accounts",{}),sa=null;Object.keys(A0).forEach(function(k){if(A0[k]&&String(A0[k].email||"").toLowerCase()===sib.cl.em&&A0[k].type==="biz")sa=A0[k];});
+        return api("cinvite",{acc:{type:"biz",email:sib.cl.em,biz:(sa&&sa.biz)||sib.cl.name},addLoc:{name:(d.name||"")+(city?" – "+city:""),addr:a},noEmail:/\.pending@/.test(sib.cl.em)?1:0,send:false,lang:"en"})
+          .then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||"cinvite");var A=J("noa-accounts",{});A[j.key]=Object.assign({},A[j.key]||{},j.acct);try{localStorage.setItem("noa-accounts",JSON.stringify(A));}catch(e){}
+            x.cl=sib.cl;return putCrm({r:x.r,c:x.c,cl:null},{acct:sib.cl.em});});}
       return api("cinvite",{acc:{type:"biz",email:slug(pre.biz)+".pending@nectarofarmenia.com",biz:pre.biz,first:pre.first,last:pre.last,contact:(pre.first+" "+pre.last).trim(),role:"Owner",phone:pre.phone,addr:pre.addr,city:pre.city,zip:pre.zip},noEmail:1,send:false,lang:"en"})
         .then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||"cinvite");acc=j;var A=J("noa-accounts",{});A[j.key]=Object.assign({},A[j.key]||{},j.acct);try{localStorage.setItem("noa-accounts",JSON.stringify(A));}catch(e){}
           return putCrm(x,{acct:String(j.acct.email).toLowerCase()});});})

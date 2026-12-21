@@ -71,6 +71,11 @@ if (!kv_get($db, '__mig_ga1')) { kv_put($db, '__mig_ga1', '1'); try { $c0 = json
 if (!kv_get($db, '__mig_pixel1')) { kv_put($db, '__mig_pixel1', '1'); try { $c0 = json_decode((kv_get($db, '__ads') ?: ['v' => '{}'])['v'], true) ?: []; if (empty($c0['pixel'])) { $c0['pixel'] = '1907536647068672'; kv_put($db, '__ads', json_encode($c0)); } } catch (Throwable $e) {} }
 if (!kv_get($db, '__acc_bump1')) { kv_put($db, '__acc_bump1', '1'); $r9 = kv_get($db, 'noa-accounts'); if ($r9) { kv_put($db, 'noa-accounts', $r9['v']); } }
 if (!kv_get($db, '__acc_gone')) { kv_put($db, '__acc_gone', json_encode(['gary-s-mom-s-bakery.pending@nectarofarmenia.com|biz'])); }
+if (!kv_get($db, '__mig_aroma1')) { kv_put($db, '__mig_aroma1', '1'); try { $A9 = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
+  $k1 = 'aroma-international-marketplace-north-hollywood.pending@nectarofarmenia.com|biz'; $k2 = 'aroma-international-marketplace-northridge.pending@nectarofarmenia.com|biz';
+  if (isset($A9[$k1], $A9[$k2])) { $A9[$k1]['biz'] = 'Aroma International Marketplace'; $A9[$k1]['locs'] = [['name' => 'Aroma International Marketplace – North Hollywood', 'addr' => '12980 Sherman Way, North Hollywood, CA 91605', 'hours' => ''], ['name' => 'Aroma International Marketplace – Northridge', 'addr' => '19239 Roscoe Blvd, Northridge, CA 91324', 'hours' => '']]; $A9[$k1]['branches'] = 2;
+    unset($A9[$k2]); kv_hist($db, 'noa-accounts', json_encode($A9, JSON_UNESCAPED_UNICODE)); kv_put($db, 'noa-accounts', json_encode($A9, JSON_UNESCAPED_UNICODE));
+    $GN = json_decode((kv_get($db, '__acc_gone') ?: ['v' => '[]'])['v'], true) ?: []; $GN[] = $k2; kv_put($db, '__acc_gone', json_encode(array_values(array_unique($GN)))); } } catch (Throwable $e) {} }
 $SHARED = '/^noa-(accounts|orders|ws-orders(\|.*)?|chat(\|.*)?|cost-v2|inv2|invites(\|.*)?|drivers|paycfg|admin-ov|stock|stock-full|stock-pcs|soldout|apri-lots|prod|theme-sel|theme-dates|notify|cities|city-req|members\|.*|deposit\|.*|depsign\|.*|rewards\|.*|refs|geo|invoices|dlv)$/';
 $PUBLIC = ['noa-theme-sel', 'noa-theme-dates', 'noa-stock', 'noa-stock-pcs', 'noa-stock-full', 'noa-soldout', 'noa-cities', 'noa-paycfg'];
 /* Retail orders from the open inbox (Security 🔴 2026-12-20, Armen «Ա»): a sender may only ADD new order numbers.
@@ -503,6 +508,12 @@ function cinvite_do($db, $b, $https) {
         $rec['movedFrom'] = $old; $GN = json_decode((kv_get($db, '__acc_gone') ?: ['v' => '[]'])['v'], true) ?: []; $GN[] = $k0; kv_put($db, '__acc_gone', json_encode(array_values(array_unique($GN)))); break; } } }
     if (!empty($b['noEmail'])) { $rec['noEmail'] = 1; }
     foreach (['first', 'last', 'contact', 'role', 'phone', 'biz', 'bizType', 'addr', 'city', 'zip', 'permit', 'ein', 'note'] as $f) { if (array_key_exists($f, $in) && trim((string) $in[$f]) !== '') { $rec[$f] = mb_substr(trim((string) $in[$f]), 0, 200); } }
+    /* one store, several branches (Armen 2026-12-20, Aroma): the Stores page adds a branch to an existing store account instead of making a second account */
+    if ($ty === 'biz' && is_array($b['addLoc'] ?? null)) { $L0 = is_array($rec['locs'] ?? null) ? $rec['locs'] : []; $full = function ($r) { return implode(', ', array_filter([trim((string) ($r['addr'] ?? '')), trim((string) ($r['city'] ?? '')), trim('CA ' . (string) ($r['zip'] ?? ''))], function ($z) { return $z !== '' && $z !== 'CA'; })); };
+      if (!$L0 && (!empty($rec['addr']) || !empty($rec['biz']))) { $L0[] = ['name' => (string) ($rec['locName'] ?? (($rec['biz'] ?? '') . (!empty($rec['city']) ? ' – ' . $rec['city'] : ''))), 'addr' => $full($rec), 'hours' => '']; }
+      $nl = ['name' => mb_substr(trim((string) ($b['addLoc']['name'] ?? '')), 0, 120), 'addr' => mb_substr(trim((string) ($b['addLoc']['addr'] ?? '')), 0, 200), 'hours' => mb_substr(trim((string) ($b['addLoc']['hours'] ?? '')), 0, 60)];
+      $dup = false; foreach ($L0 as $x0) { if (is_array($x0) && strtolower(preg_replace('/\W+/', '', (string) ($x0['addr'] ?? ''))) === strtolower(preg_replace('/\W+/', '', $nl['addr']))) { $dup = true; } }
+      if ($nl['addr'] !== '' && !$dup) { $L0[] = $nl; } $rec['locs'] = array_values($L0); $rec['branches'] = count($rec['locs']); }
     $rec['type'] = $ty; $rec['email'] = $em; if (empty($rec['tok'])) { $rec['tok'] = bin2hex(random_bytes(16)); }
     if (empty($rec['status']) || $rec['status'] === 'pending') { $rec['status'] = 'approved'; $rec['decidedAt'] = gmdate('c'); }
     if (empty($rec['createdAt'])) { $rec['createdAt'] = gmdate('c'); $rec['via'] = 'admin'; $rec['byAdmin'] = 1; if ($ty === 'biz' && empty($rec['pid'])) { $usedP = []; foreach ($A as $x0) { if (is_array($x0) && !empty($x0['pid'])) { $usedP[(string) $x0['pid']] = 1; } } for ($pi0 = 0; $pi0 < 50; $pi0++) { $rec['pid'] = 'W-' . random_int(1100, 1899); if (empty($usedP[$rec['pid']])) { break; } } if (!empty($usedP[$rec['pid']])) { $rec['pid'] = 'W-' . random_int(1900, 9999); } } }
