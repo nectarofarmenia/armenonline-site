@@ -25,7 +25,7 @@ function inv_pdf($v, $pc = []) {
   $p->SetTitle(($hy ? 'Հաշիվ ' : 'Invoice ') . ($v['no'] ?? ''), true); $p->SetAuthor('Nectar of Armenia Inc', true);
   $W = 215.9 - 32; $L = 16;
   // logo + status
-  $logo = __DIR__ . '/../../vendor/inv/logo-brand-green.jpg'; if (!is_file($logo)) { $logo = __DIR__ . '/../../vendor/inv/logo.png'; } if (is_file($logo)) { try { $p->Image($logo, $L, 10, 58); } catch (Throwable $e) {} } // official logo on the brand green (Armen 2026-12-20)
+  $logo = __DIR__ . '/../../vendor/inv/logo-brand-light.jpg'; if (!is_file($logo)) { $logo = __DIR__ . '/../../vendor/inv/logo.png'; } if (is_file($logo)) { try { $p->Image($logo, $L, 10, 58); } catch (Throwable $e) {} } // official logo, green letters on white (Armen 2026-12-21)
   if ($paid) { $p->SetDrawColor(46, 125, 80); $p->SetTextColor(46, 125, 80); $p->SetLineWidth(0.6); $p->SetFont('DV', 'B', 13); $s = $X['paid'] . (!empty($v['paid']['d']) ? ' · ' . inv_fdate($v['paid']['d'], $lg) : ''); $w = $p->GetStringWidth($s) + 10; $p->SetXY($L + $W - $w, 18); $p->Cell($w, 10, $s, 1, 0, 'C'); }
   // INVOICE band
   $y = 38; $p->SetFont('DV', 'B', 22); $p->SetTextColor(...$G); $t = $X['inv']; $tw = $p->GetStringWidth($t) + 12;
@@ -44,9 +44,8 @@ function inv_pdf($v, $pc = []) {
   $row($y + 7, $X['dt'], inv_fdate($v['d'] ?? '', $lg), true);
   // table
   $y = 74; $cw = [14, $W - 14 - 30 - 28 - 32, 30, 28, 32];
-  $p->SetXY($L, $y); $p->SetFillColor(238, 245, 240); $p->SetTextColor(...$G); $p->SetFont('DV', 'B', 9.5);
+  $p->SetXY($L, $y); $p->SetFillColor(...$G); $p->SetTextColor(255, 255, 255); $p->SetFont('DV', 'B', 9.5);
   foreach ([[$X['sl'], 'C'], [$X['it'], 'L'], [$X['pr'], 'R'], [$X['qt'], 'R'], [$X['tt'], 'R']] as $i => $hc) { $p->Cell($cw[$i], 9, ($hc[1] === 'L' ? ' ' : '') . $hc[0] . ($hc[1] === 'R' ? ' ' : ''), 0, 0, $hc[1], true); }
-  $p->SetDrawColor(...$G); $p->SetLineWidth(0.5); $p->Line($L, $y + 9, $L + $W, $y + 9);
   $p->Ln(); $p->SetTextColor(...$INK); $p->SetDrawColor(...$LINE); $p->SetLineWidth(0.2);
   $rows = array_values(array_filter((array) ($v['lines'] ?? []), function ($l) { return !empty($l['desc']) || !empty($l['q']); }));
   foreach ($rows as $i => $l) {
