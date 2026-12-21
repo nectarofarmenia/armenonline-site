@@ -25,7 +25,7 @@ function inv_pdf($v, $pc = []) {
   $p->SetTitle(($hy ? 'Հաշիվ ' : 'Invoice ') . ($v['no'] ?? ''), true); $p->SetAuthor('Nectar of Armenia Inc', true);
   $W = 215.9 - 32; $L = 16;
   // logo + status
-  $logo = __DIR__ . '/../../vendor/inv/logo.png'; if (is_file($logo)) { try { $p->Image($logo, $L, 12, 52); } catch (Throwable $e) {} }
+  $logo = __DIR__ . '/../../vendor/inv/logo-brand-green.jpg'; if (!is_file($logo)) { $logo = __DIR__ . '/../../vendor/inv/logo.png'; } if (is_file($logo)) { try { $p->Image($logo, $L, 10, 58); } catch (Throwable $e) {} } // official logo on the brand green (Armen 2026-12-20)
   if ($paid) { $p->SetDrawColor(46, 125, 80); $p->SetTextColor(46, 125, 80); $p->SetLineWidth(0.6); $p->SetFont('DV', 'B', 13); $s = $X['paid'] . (!empty($v['paid']['d']) ? ' · ' . inv_fdate($v['paid']['d'], $lg) : ''); $w = $p->GetStringWidth($s) + 10; $p->SetXY($L + $W - $w, 18); $p->Cell($w, 10, $s, 1, 0, 'C'); }
   // INVOICE band
   $y = 38; $p->SetFont('DV', 'B', 22); $p->SetTextColor(...$G); $t = $X['inv']; $tw = $p->GetStringWidth($t) + 12;
