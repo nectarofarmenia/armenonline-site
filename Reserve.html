@@ -31,6 +31,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 details{border-top:1px solid #EFE8D8;padding-top:8px}summary{cursor:pointer;font-weight:800;color:var(--g)}
 .stores{display:flex;flex-direction:column;gap:6px;margin-top:8px}.stores div{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;border-bottom:1px dashed #EFE8D8;padding:4px 0}
 button.b{min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--g);background:#fff;color:var(--g);font:800 14px inherit;font-family:inherit;cursor:pointer}
+.pc{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.pcard{border:1.5px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.pcard.bad{border-color:#E8A49A}.pcard.warn{border-color:#EBC77A}
+.pcard .hd{display:flex;justify-content:space-between;gap:8px;align-items:center}.pcard .hd b{font-size:16px;color:var(--g)}
+.big{font:600 26px Fraunces,serif;color:var(--g);line-height:1.1}.big small{font:600 13px Manrope,"Noto Sans Armenian",sans-serif;color:var(--mut);display:block}
+.ln{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;color:#33403A}.ln b{font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:999px;background:#EFE8D8;overflow:hidden}.bar i{display:block;height:100%;border-radius:999px}
 @media (max-width:640px){.ev{grid-template-columns:1fr auto}.ev .d{grid-column:1/-1}}
 @media print{.cfg,button{display:none}}
 </style>
@@ -104,13 +111,20 @@ function plan(){var c=cfg(),PP=packPcs(),T=today(),E=events(PP),S=J("noa-stock",
   return {c:c,rows:rows,ev:ev,T:T};}
 
 function pk(pcs,pp){var p=Math.floor(Math.max(0,pcs)/pp),r=Math.round(Math.max(0,pcs)-p*pp);return pp>1?(p+" տուփ"+(r?" + "+r+" հատ":"")):(Math.round(pcs)+" հատ");}
+var VIEW=(location.search.match(/[?&]view=(plan|prod)/)||[])[1]||"all";
 function render(){var R=plan(),c=R.c,h="";
   var bad=R.rows.filter(function(r){return r.status==="bad";}).length,warn=R.rows.filter(function(r){return r.status==="warn";}).length,nowN=R.ev.filter(function(e){return +e.d===+R.T;}).length;
   h+='<section class="card"><h1>🏭 Պահուստ և արտադրության ժամանակացույց</h1><p class="mut">Պահեստում միշտ պետք է լինի այնքան, որքան խանութներն ունեն մեզանից (որ ցանկացած պահի կարողանան նորից պատվիրել) + առանձին պահուստ կայքի վաճառքի համար։ Ժամանակացույցը հաշվվում է ավտոմատ՝ պահեստի մնացորդից, բաց պատվերներից և վաճառքի տեմպից։</p>'
    +'<div class="kp"><div class="'+(bad?"bad":"")+'"><b>'+bad+'</b><span>ապրանք՝ պահուստից պակաս</span></div><div class="'+(warn?"warn":"")+'"><b>'+warn+'</b><span>շուտով կպակասի</span></div><div class="'+(nowN?"bad":"")+'"><b>'+nowN+'</b><span>արտադրել այսօր</span></div><div><b>'+R.ev.length+'</b><span>արտադրություն առաջիկա '+c.hor+' օրում</span></div></div>'
    +'<div class="cfg" role="group" aria-label="Կարգավորումներ"><label>Խանութի վերջին պատվերը (օր)<input type="number" min="7" max="365" data-c="win" value="'+c.win+'"></label><label>Կայքի պահուստ (շաբաթ)<input type="number" min="1" max="12" data-c="web" value="'+c.web+'"></label><label>Մեկ արտադրությունը ծածկում է (օր)<input type="number" min="1" max="60" data-c="cyc" value="'+c.cyc+'"></label><label>Արտադրության ժամանակ (օր)<input type="number" min="0" max="14" data-c="lead" value="'+c.lead+'"></label><label>Ժամանակացույց (օր)<input type="number" min="7" max="90" data-c="hor" value="'+c.hor+'"></label></div></section>';
-  h+='<section class="card"><h2>📅 Երբ և որքան արտադրել</h2>'+(R.ev.length?'<div class="tl">'+R.ev.map(function(e){var soon=!e.now&&(e.d-R.T)<=3*864e5;return '<div class="ev'+(e.now?' now':(soon?' soon':''))+'"><span class="d">'+(+e.d===+R.T?"Այսօր":fd(e.d))+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(e.why)+'</small></span><span class="q">'+pk(e.q,e.pp)+'</span></div>';}).join("")+'</div>':'<p class="mut">Առաջիկա '+c.hor+' օրում պակաս չի սպասվում։</p>')+'</section>';
-  h+='<section class="card"><h2>📦 Ապրանքներ՝ պահեստ, խանութներ, կայք</h2><div class="tw"><table><thead><tr><th>Ապրանք</th><th class="n">Պահեստում</th><th class="n">Բաց պատվերներ</th><th class="n">Խանութներում</th><th class="n">Կայքի պահուստ</th><th class="n">Պետք է միշտ լինի</th><th class="n">Օրական վաճառք</th><th>Վիճակ</th></tr></thead><tbody>'
+  if(VIEW!=="plan")h+='<section class="card"><h2>📅 Երբ և որքան արտադրել</h2>'+(R.ev.length?'<div class="tl">'+R.ev.map(function(e){var soon=!e.now&&(e.d-R.T)<=3*864e5;return '<div class="ev'+(e.now?' now':(soon?' soon':''))+'"><span class="d">'+(+e.d===+R.T?"Այսօր":fd(e.d))+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(e.why)+'</small></span><span class="q">'+pk(e.q,e.pp)+'</span></div>';}).join("")+'</div>':'<p class="mut">Առաջիկա '+c.hor+' օրում պակաս չի սպասվում։</p>')+'</section>';
+  if(VIEW==="plan"){h+='<section class="card"><h2>📦 Ինչքան պետք է միշտ լինի պահեստում</h2><p class="mut">Ամեն ապրանք՝ խանութներում մեր տվածը + կայքի պահուստը։ Թվերն ինքնաշխատ փոխվում են ամեն նոր պատվերի կամ նոր խանութի հետ։</p><div class="pc">'+R.rows.map(function(r){var free=Math.max(0,r.avail),w=r.target?Math.min(100,Math.round(free/r.target*100)):100,col=r.status==="bad"?"#C2493B":(r.status==="warn"?"#E0A030":"#2C7A5F");var stL={ok:"✓ Բավարար",warn:"⚠ Շուտով",bad:"✕ Պակաս "+pk(r.gap,r.pp)}[r.status];
+      return '<article class="pcard '+r.status+'"><div class="hd"><b>'+esc(r.name)+'</b><span class="st '+r.status+'">'+stL+'</span></div><div class="big">'+pk(r.target,r.pp)+'<small>պետք է միշտ լինի պահեստում</small></div>'
+       +'<div class="ln"><span>🏪 Խանութներում ('+r.stores.length+')</span><b>'+pk(r.storeRes,r.pp)+'</b></div><div class="ln"><span>🌐 Կայքի պահուստ</span><b>'+pk(r.webRes,r.pp)+'</b></div>'
+       +'<div class="bar" role="img" aria-label="Ազատ '+pk(free,r.pp)+' պետքի '+w+'%"><i style="width:'+w+'%;background:'+col+'"></i></div>'
+       +'<div class="ln"><span>📦 Պահեստում</span><b>'+pk(r.stock,r.pp)+'</b></div><div class="ln"><span>🚚 Չառաքված պատվերներ</span><b>− '+pk(r.openQ,r.pp)+'</b></div><div class="ln"><span>Ազատ</span><b>'+(r.avail<0?"− "+pk(-r.avail,r.pp):pk(r.avail,r.pp))+'</b></div>'
+       +(r.stores.length?'<details><summary>Որ խանութում որքան</summary><div class="stores">'+r.stores.map(function(x){return '<div><span>'+esc(x.n)+' <span class="mut">· '+fd(x.d)+'</span></span><b>'+pk(x.pcs,r.pp)+'</b></div>';}).join("")+'</div></details>':'')+'</article>';}).join("")+'</div></section>';}
+  if(VIEW==="all")h+='<section class="card"><h2>📦 Ապրանքներ՝ պահեստ, խանութներ, կայք</h2><div class="tw"><table><thead><tr><th>Ապրանք</th><th class="n">Պահեստում</th><th class="n">Բաց պատվերներ</th><th class="n">Խանութներում</th><th class="n">Կայքի պահուստ</th><th class="n">Պետք է միշտ լինի</th><th class="n">Օրական վաճառք</th><th>Վիճակ</th></tr></thead><tbody>'
    +R.rows.map(function(r){var stL={ok:"✓ Բավարար",warn:"⚠ Շուտով",bad:"✕ Պակաս "+pk(r.gap,r.pp)}[r.status];
      return '<tr><td><b>'+esc(r.name)+'</b>'+(r.stores.length?'<details><summary>'+r.stores.length+' խանութ</summary><div class="stores">'+r.stores.map(function(x){return '<div><span>'+esc(x.n)+' <span class="mut">· '+fd(x.d)+'</span></span><b>'+pk(x.pcs,r.pp)+'</b></div>';}).join("")+'</div></details>':'')+'</td><td class="n">'+pk(r.stock,r.pp)+'</td><td class="n">'+pk(r.openQ,r.pp)+'</td><td class="n">'+pk(r.storeRes,r.pp)+'</td><td class="n">'+pk(r.webRes,r.pp)+'</td><td class="n"><b>'+pk(r.target,r.pp)+'</b></td><td class="n">'+(r.daily?(r.daily>=r.pp?(r.daily/r.pp).toFixed(1)+" տուփ":r.daily.toFixed(1)+" հատ"):"—")+'</td><td><span class="st '+r.status+'">'+stL+'</span></td></tr>';}).join("")
    +'</tbody></table></div><p class="mut">«Խանութներում»՝ յուրաքանչյուր խանութի վերջին պատվերը այդ ապրանքից (վերջին '+c.win+' օրում)։ «Կայքի պահուստ»՝ կայքի վերջին 4 շաբաթվա միջին շաբաթական վաճառքը × '+c.web+' շաբաթ։ Խաշը խանութներին չի վաճառվում, ուստի դրա համար միայն կայքի պահուստն է։</p></section>';
@@ -119,7 +133,7 @@ function render(){var R=plan(),c=R.c,h="";
   post();}
 var lastH=0;function post(){if(!/emb/.test(document.documentElement.className))return;var h=Math.ceil(document.getElementById("app").getBoundingClientRect().bottom+window.scrollY)+8;if(Math.abs(h-lastH)>4){lastH=h;try{parent.postMessage({nofaH:h,page:"Reserve.html"},"*");}catch(x){}}}
 render();setInterval(post,600);
-var sig="";setInterval(function(){var k=(localStorage.getItem("noa-stock")||"")+(localStorage.getItem("noa-stock-pcs")||"")+(localStorage.getItem("noa-orders")||"").length;if(k!==sig){if(sig){render();}sig=k;}},5000);
+var sig="";setInterval(function(){var k=(localStorage.getItem("noa-stock")||"")+(localStorage.getItem("noa-stock-pcs")||"")+(localStorage.getItem("noa-orders")||"").length+"|"+(localStorage.getItem("noa-cost-v2")||"").length+"|"+(localStorage.getItem("noa-accounts")||"").length;for(var i=0;i<localStorage.length;i++){var kk=localStorage.key(i);if(kk&&kk.indexOf("noa-ws-orders|")===0){k+="|"+(localStorage.getItem(kk)||"").length;}}if(k!==sig){if(sig){render();}sig=k;}},3000);
 window.addEventListener("storage",function(){render();});
 })();
 </script>
