@@ -854,6 +854,45 @@ function notify_tick($db) {
   if ($ch) { kv_put($db, '__notify', json_encode(array_values(array_filter($R, function ($r) { return empty($r['done']) || (int) $r['done'] > now_ms() - 90 * 86400000; })), JSON_UNESCAPED_UNICODE)); }
   return ['n' => $sent];
 }
+// RULE (Armen 2026-12-22): a store order that is NOT paid by 18:00 LA the day before its delivery day loses that day
+// («մեղավորությունը իրենցն է»): payHold, back to waiting for the admin, the store gets an e-mail (+ SMS if opted in) with the pay link;
+// after payment the admin confirms a new day. Not touched: deposit (dep), orders the admin confirmed himself without payment (admOk),
+// paid, cancelled/rejected, on the way/delivered, waiting for the owner (await). Runs from sms_tick (cron every 5 min), idempotent.
+function pay_hold_tick($db) {
+  $tz = new DateTimeZone('America/Los_Angeles'); $now = new DateTime('now', $tz); $today = $now->format('Y-m-d'); $tom = (clone $now)->modify('+1 day')->format('Y-m-d'); $late = (int) $now->format('G') >= 18;
+  $laDay = function ($iso) use ($tz) { $iso = (string) $iso; if ($iso === '') { return ''; } try { $d = new DateTime($iso); $d->setTimezone($tz); return $d->format('Y-m-d'); } catch (Throwable $e) { return ''; } };
+  $CV = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PROF = (array) ($CV['cprof'] ?? []);
+  $ACC = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: [];
+  $OPT = json_decode((kv_get($db, '__sms_optin') ?: ['v' => '{}'])['v'], true) ?: []; $m = mail_cfg($db); $c = sms_conf($db);
+  $LOG = json_decode((kv_get($db, '__payhold') ?: ['v' => '[]'])['v'], true) ?: []; $n = 0;
+  foreach ($db->query("SELECT k, v FROM nofa_kv WHERE k LIKE 'noa-ws-orders|%'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    if ($row['k'] === 'noa-ws-orders|demo') { continue; } $em = strtolower(substr($row['k'], 14)); $L = json_decode($row['v'], true); if (!is_array($L)) { continue; } $ch = false;
+    foreach ($L as $i => $o) { if (!is_array($o)) { continue; }
+      $ap = (string) ($o['ap'] ?? ''); if (in_array($ap, ['cancelled', 'rejected'], true) || !empty($o['paid']) || !empty($o['dep']) || !empty($o['admOk']) || !empty($o['payHold']) || !empty($o['await']) || !empty($o['imported'])) { continue; }
+      if ((int) ($o['st'] ?? 0) === 1 || (int) ($o['st'] ?? 0) === 2) { continue; } /* on the way / delivered */
+      $d = $laDay($o['reqDate'] ?? ($o['date'] ?? '')); if ($d === '') { continue; }
+      if (!(($d === $tom && $late) || $d === $today)) { continue; } /* only tomorrow after 18:00, or today — never old orders */
+      $o['payHold'] = gmdate('c'); $o['holdDay'] = $d; $o['ap'] = $ap === 'approved' ? 'pending' : ($ap ?: 'pending'); $o['u'] = now_ms(); $L[$i] = $o; $ch = true; $n++;
+      $no = (string) ($o['no'] ?? ''); $biz = ''; foreach ((array) $ACC as $ak => $ar) { if (is_array($ar) && strtolower((string) ($ar['email'] ?? '')) === $em && ($ar['type'] ?? '') === 'biz') { $biz = (string) ($ar['biz'] ?? ''); break; } }
+      $ph = ''; foreach ($PROF as $pk => $pr) { if (is_array($pr) && strtolower((string) ($pr['em'] ?? '')) === $em && !empty($pr['phone'])) { $ph = sms_e164($pr['phone']); break; } }
+      $dL = (new DateTime($d . ' 12:00:00', $tz))->format('l, M j'); $tot = (float) ($o['amt'] ?? 0); $link = 'https://nectarofarmenia.com/PartnerAccount.dc.html';
+      $mok = false; $me = null;
+      if (filter_var($em, FILTER_VALIDATE_EMAIL) && !preg_match('/\.pending@/i', $em) && !empty($m['user'])) {
+        $inner = '<p style="margin:0 0 14px;font-size:16px">Hello' . ($biz !== '' ? ' ' . mail_esc($biz) . ' team' : '') . ',</p>'
+          . '<p style="margin:0 0 14px;font-size:15px">We haven\'t received the payment for order <b>' . mail_esc($no) . '</b>' . ($tot > 0 ? ' ($' . number_format($tot, 2) . ')' : '') . ', so we can\'t deliver it on <b>' . mail_esc($dL) . '</b>. The delivery day has been removed.</p>'
+          . '<p style="margin:0 0 16px"><a href="' . $link . '" style="display:inline-block;background:#1D5545;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Pay for order ' . mail_esc($no) . '</a></p>'
+          . '<p style="margin:0 0 14px;font-size:15px">You can pay by card on your account page or send Zelle to <b>(515) 588-5555</b> with the order number in the memo. As soon as the payment arrives, we\'ll confirm a new delivery day.</p>'
+          . '<p style="margin:0;font-size:15px">Thank you!<br>Nectar of Armenia</p>';
+        $mok = smtp_send($m, $em, 'Order ' . $no . ' not paid · delivery day removed · Nectar of Armenia', mail_tpl('Waiting for your payment', $inner, 'en'), $me); }
+      $sms = 'off'; if ($ph !== '' && !empty($OPT[$ph]['on']) && !empty($c['key'])) { $se = null; $sok = sms_one($c, $ph, 'Nectar of Armenia: order ' . $no . ' is not paid, so the ' . $dL . ' delivery is removed. Pay on your account page or Zelle (515) 588-5555, then we\'ll set a new day. Reply STOP to opt out.', $se); $sms = $sok ? 'sent' : ('failed: ' . substr((string) $se, 0, 80));
+        $LG = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $LG[] = [gmdate('c'), $no, 'payhold', $sok, $sok ? '' : $se, (string) ($GLOBALS['__sms_id'] ?? '')]; kv_put($db, '__sms_log', json_encode(array_slice($LG, -100), JSON_UNESCAPED_UNICODE)); }
+      $LOG[] = ['at' => gmdate('c'), 'no' => $no, 'em' => $em, 'day' => $d, 'mail' => (bool) $mok, 'mailErr' => $mok ? '' : substr((string) $me, 0, 100), 'sms' => $sms];
+    }
+    if ($ch) { kv_put($db, $row['k'], json_encode($L, JSON_UNESCAPED_UNICODE)); }
+  }
+  if ($n) { kv_put($db, '__payhold', json_encode(array_slice($LOG, -200), JSON_UNESCAPED_UNICODE)); }
+  return ['n' => $n];
+}
 function sms_one($c, $to, $text, &$err) {
   /* Every customer text names the sender and carries opt-out words (Telnyx support 2026-12-17, issue #1050695: texts without
      «STOP» are the top cause of carrier spam filtering that still reports «delivered»; skill website-sms-deliverability) */
@@ -1565,7 +1604,8 @@ switch ($a) {
     $nt = ['n' => 0]; try { $nt = notify_tick($db); } catch (Throwable $e) {}
     $im = []; try { $im = inv_mail_tick($db); } catch (Throwable $e) {}
     try { strep_tick($db); } catch (Throwable $e) {}
-    out(sms_tick($db) + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im]);
+    $ph0 = ['n' => 0]; try { $ph0 = pay_hold_tick($db); } catch (Throwable $e) {}
+    out(sms_tick($db) + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n']]);
   case 'sms_auto': // admin: turn automatic order SMS on/off, see the last messages
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
