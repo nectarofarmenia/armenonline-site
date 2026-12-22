@@ -102,7 +102,7 @@ function events(PP){var E=[],T=today(),C=J("noa-cost-v2",{}),P=C.prod||[];
       E.push({u1:+l[1]===1,d:d,w:w,store:w?String(c.name||"").trim():"",s:s,pcs:pcs,open:!c.past&&!c.book&&d>=T,src:"phone"});});});
   for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(!key||key.indexOf("noa-ws-orders|")!==0||key==="noa-ws-orders|demo")continue;var nm=bizName(key.slice(14));
     if(/app review|demo/i.test(nm))continue;
-    J(key,[]).forEach(function(o){if(!o||o.imported||o.ap==="cancelled"||o.ap==="rejected"||o.ap==="pending"&&!o.reqDate)return;var d=dOf(o.reqDate)||dOf(o.date);if(!d)return;
+    J(key,[]).forEach(function(o){if(!o||o.imported||o.ap!=="approved")return;/* only orders we confirmed count as the store's goods (Armen 2026-12-22) */var d=dOf(o.reqDate)||dOf(o.date);if(!d)return;
       (o.items||[]).forEach(function(x){var s=+x[0];if(!SLOT[s])return;var q=+x[1]||0;if(!q)return;var pcs=o.pack==="pcs"?q:q*PP[SLOT[s]];
         E.push({u1:o.pack==="pcs",d:d,w:true,store:o.locName||nm,s:s,pcs:pcs,open:o.st!==2&&o.ap==="approved",src:"store"});});});}
   J("noa-orders",[]).forEach(function(o){if(!o||!o.items)return;var d=dOf(o.day)||dOf(o.date);if(!d)return;var done=/delivered|done|completed/.test(String(o.status||""));
