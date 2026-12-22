@@ -2411,7 +2411,7 @@ html:not(.ci-closed) .ci-tog{transform:rotate(180deg)}
   var T = ({ hy: { h: "🧩 Գլխավոր էջի բաժիններ", p: "Ընտրեք, թե որ բաժինները երևան ձեր գլխավոր էջում և ինչ հերթականությամբ։", btn: "🧩 Կարգավորել գլխավորը", reset: "Վերականգնել", done: "Պատրաստ է", empty: "Մեկ անգամ բացեք «Գլխավոր» էջը, և բաժինները կհայտնվեն այստեղ։", up: "Վերև", dn: "Ներքև", sec: "Բաժին" },
     ru: { h: "🧩 Разделы главной", p: "Выберите, какие разделы показывать на главной и в каком порядке.", btn: "🧩 Настроить главную", reset: "Сбросить", done: "Готово", empty: "Откройте «Главную» один раз, и разделы появятся здесь.", up: "Вверх", dn: "Вниз", sec: "Раздел" },
     es: { h: "🧩 Secciones de inicio", p: "Elija qué secciones ver en su inicio y en qué orden.", btn: "🧩 Personalizar inicio", reset: "Restablecer", done: "Listo", empty: "Abra «Inicio» una vez y las secciones aparecerán aquí.", up: "Subir", dn: "Bajar", sec: "Sección" } })[L] || { h: "🧩 Home sections", p: "Choose which sections show on your home page and in what order.", btn: "🧩 Customize home", reset: "Reset", done: "Done", empty: "Open the Home page once and its sections will appear here.", up: "Up", dn: "Down", sec: "Section" };
-  function uk() { if (/Admin/.test(location.pathname)) { return "admin"; } return localStorage.getItem("noa-session") || "guest"; }
+  function uk() { if (/Admin/.test(location.pathname)) { return "admin"; } try { return localStorage.getItem("noa-session") || "guest"; } catch (e) { return "guest"; } }
   function J(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
   function S(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function prefs() { return J("noa-dash|" + uk(), { hide: [], order: [] }); }
@@ -2975,7 +2975,7 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
     app: function () { window.open(iOS ? AS : GP, "_blank", "noopener"); }, vcf: function () { mark("vcf"); var l = String(J("noa-lang", "hy") || "hy"); location.href = "/nectar-" + (l === "hy" ? "hy" : "en") + ".vcf"; } };
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#apri-"]'); if (!a) { return; } e.preventDefault(); var id = a.getAttribute("href").slice(6); if (ACT[id]) { ACT[id](); } }, true);
 })();</script>
-<script src="a11y.js?v=6" defer></script>
+<script src="a11y.js?v=7" defer></script>
 <script id="nofa-store-sms">/* store page: «📲 SMS about my orders» consent (Armen 2026-12-16). Stored on the server as proof (api sms_optin, src store); the admin's «Confirm day & time» texts only stores that turned this on */
 (function () { if (window.__stSms) { return; } window.__stSms = 1;
   function L() { try { var v = JSON.parse(localStorage.getItem("noa-lang") || '"hy"'); return v === "en" ? "en" : "hy"; } catch (e) { return (localStorage.getItem("noa-lang") || "hy") === "en" ? "en" : "hy"; } }

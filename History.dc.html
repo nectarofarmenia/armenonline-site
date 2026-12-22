@@ -1709,6 +1709,6 @@ else{fetch("api/api.php?a=ads_cfg",{cache:"no-store"}).then(function(r){return r
   }
   var q = false; put(); new MutationObserver(function () { if (q) { return; } q = true; requestAnimationFrame(function () { q = false; put(); }); }).observe(document.documentElement, { childList: true, subtree: true }); // the page re-renders its footer, so keep re-adding
 })();</script>
-<script src="a11y.js?v=6" defer></script>
+<script src="a11y.js?v=7" defer></script>
 </body>
 </html>

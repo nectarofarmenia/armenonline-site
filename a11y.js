@@ -182,7 +182,7 @@
     var to = 0; new MutationObserver(function () { if (to) { return; } to = setTimeout(function () { to = 0; fixes(); setLang(); }, 400); }).observe(D.body, { childList: true, subtree: true });
     D.addEventListener("click", function () { setTimeout(setLang, 350); });
     /* WCAG 2.2 · 2.4.11 Focus not obscured: when the keyboard moves focus under a sticky header or a floating button, scroll it into the middle */
-    var kb = false; D.addEventListener("keydown", function (e) { if (e.key === "Tab" || e.key.indexOf("Arrow") === 0) { kb = true; } }, true); D.addEventListener("pointerdown", function () { kb = false; }, true);
+    var kb = false; D.addEventListener("keydown", function (e) { var k = String(e.key || ""); if (k === "Tab" || k.indexOf("Arrow") === 0) { kb = true; } }, true); D.addEventListener("pointerdown", function () { kb = false; }, true);
     D.addEventListener("focusin", function (e) { var el = e.target; if (!kb || !el || !el.getBoundingClientRect || el === D.body) { return; } setTimeout(function () {
       var rc = el.getBoundingClientRect(); if (!rc.width || !rc.height) { return; } var pts = [[rc.left + rc.width / 2, rc.top + rc.height / 2], [rc.left + 3, rc.top + 3], [rc.right - 3, rc.bottom - 3]], hid = 0;
       for (var i = 0; i < pts.length; i++) { var x = pts[i][0], y = pts[i][1]; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { continue; } var top = D.elementFromPoint(x, y); if (top && top !== el && !el.contains(top) && !top.contains(el)) { hid++; } }
