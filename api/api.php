@@ -1083,7 +1083,10 @@ switch ($a) {
     $k = '__cpw|' . $em; $old = kv_get($db, $k); $old = $old ? (json_decode($old['v'], true) ?: []) : [];
     if (!$old) { $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64); $rk = '__cpwr|' . $ip; $rr = kv_get($db, $rk); $rv = $rr ? (json_decode($rr['v'], true) ?: []) : []; $rv = array_values(array_filter((array) $rv, function ($t) { return $t > now_ms() - 3600000; })); if (count($rv) >= 10) { out(['ok' => false, 'err' => 'rate'], 429); } $rv[] = now_ms(); kv_put($db, $rk, json_encode($rv)); }
     if ($old) { if (!hash_equals((string) ($old['tok'] ?? ''), $tok)) { out(['ok' => false, 'err' => 'exists'], 403); } }
-    else { $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower((string) ($rec['email'] ?? '')) === $em && !empty($rec['tok']) && !hash_equals((string) $rec['tok'], $tok)) { out(['ok' => false, 'err' => 'exists'], 403); } } }
+    else { /* 2026-12-23 (security agent 🔴, Armen chose A): an account that already exists here (e.g. one the admin made for a
+         store) and has no password yet is NOT claimable by whoever knows its email. Only the device that registered it (same
+         account token) may set the first password; everyone else gets a set-password link by email (pw_reset_req → pw_reset_do). */
+      $A = json_decode((kv_get($db, 'noa-accounts') ?: ['v' => '{}'])['v'], true) ?: []; foreach ($A as $key => $rec) { if (is_array($rec) && strtolower((string) ($rec['email'] ?? '')) === $em && (empty($rec['tok']) || !hash_equals((string) $rec['tok'], $tok))) { sec_log($db, 'cpw_claim_block', 0); out(['ok' => false, 'err' => 'claim'], 403); } } }
     $acc = []; foreach ((array) ($b['acc'] ?? []) as $key => $rec) { $key = strtolower((string) $key); if (is_array($rec) && strpos($key, $em . '|') === 0 && count($acc) < 4) { unset($rec['pw'], $rec['pass']); $acc[$key] = $rec; } }
     if (!$acc && !empty($old['acc'])) { $acc = $old['acc']; }
     kv_put($db, $k, json_encode(['h' => password_hash($pw, PASSWORD_DEFAULT), 'tok' => $tok, 'acc' => $acc, 't' => now_ms()], JSON_UNESCAPED_UNICODE));
