@@ -2785,7 +2785,8 @@ aside.sum-card .as-ttl{background:#1D5545 !important;margin:-10px -10px 6px !imp
 header.raise-header{background:linear-gradient(180deg,#2E7A60 0%,#22604C 55%,#1A5040 100%) !important}
 header.raise-header > div{padding:12px 14px !important;flex-wrap:nowrap !important}
 header.raise-header .logo3d{height:62px !important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45)) !important}
-header.raise-header button[aria-label="Back"],header.raise-header button[aria-label="Forward"]{display:none !important}
+header.raise-header button[aria-label="Back"],header.raise-header button[aria-label="Forward"]{display:inline-flex !important;width:40px !important;height:40px !important;flex:0 0 auto}/* Armen 2026-12-23: ‹ › live in the top bar on phones (no floating pill) */
+header.raise-header .logo3d{height:52px !important}
 header.raise-header button[aria-label]:not([aria-label="Back"]):not([aria-label="Forward"]),header.raise-header .nm-hb{width:52px !important;height:52px !important;font-size:24px !important;border-color:#F6C35A !important;color:#FFF6DE !important;background:rgba(255,255,255,.06) !important}
 header.raise-header .nm-hb svg{width:26px;height:26px}
 }
@@ -3064,5 +3065,5 @@ load();new MutationObserver(function(){card()}).observe(document.documentElement
 </script>
 <script src="nav-order.js?v=dec18a" defer></script>
 <script src="dep-limit.js?v=dec20b" defer></script>
-<style id="adm-arrows">/* Armen 2026-12-21: admin needs ‹ › (history back / forward) on phones and tablets too */.pgx button[aria-label="Back"],.pgx button[aria-label="Forward"]{display:inline-flex !important;align-items:center;justify-content:center}</style></body>
+<style id="adm-arrows">/* Armen 2026-12-21: admin needs ‹ › (history back / forward) on phones and tablets too */.pgx button[aria-label="Back"],.pgx button[aria-label="Forward"]{display:none !important}/* 2026-12-23: moved into the top bar */</style></body>
 </html>
