@@ -1632,7 +1632,7 @@ switch ($a) {
     try { strep_tick($db); } catch (Throwable $e) {}
     $ph0 = ['n' => 0]; try { $ph0 = pay_hold_tick($db); } catch (Throwable $e) {}
     $smr = sms_tick($db); $gd = null; try { $gd = geo_db_update($db); } catch (Throwable $e) {} // monthly local IP-location database (no visitor IP leaves the server)
-    out($smr + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n'], 'geodb' => isset($gd['skip']) ? 'ok' : ($gd['res'] ?? null)]);
+    out($smr + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n'], 'geodb' => isset($gd['skip']) ? (is_file(geo_dir() . '/dbip-city-lite.mmdb') ? 'ready' : 'waiting ' . json_encode($gd['res'] ?? null)) : ($gd['res'] ?? null)]);
   case 'sms_auto': // admin: turn automatic order SMS on/off, see the last messages
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
