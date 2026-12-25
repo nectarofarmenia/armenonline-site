@@ -988,16 +988,39 @@ function hit_src($ref, $s, $ua) { // which platform a visit came from (Instagram
   if (preg_match('/chatgpt|openai|perplexity|claude\.ai|gemini|copilot/', $ref)) { return 'ai'; } if (preg_match('/mail\.|outlook|gmail/', $ref)) { return 'email'; }
   return 'site';
 }
+function geo_dir() { $d = dirname(__DIR__, 2) . '/nofa-geo'; if (!is_dir($d)) { @mkdir($d, 0750, true); } if (is_dir($d) && is_writable($d)) { return $d; }
+  $d = __DIR__ . '/.geo'; if (!is_dir($d)) { @mkdir($d, 0750, true); @file_put_contents($d . '/.htaccess', "Require all denied\nDeny from all\n"); } return $d; }
+function geo_db($kind) { static $R = []; if (array_key_exists($kind, $R)) { return $R[$kind]; } $f = geo_dir() . '/dbip-' . $kind . '-lite.mmdb'; $R[$kind] = null;
+  if (is_file($f)) { try { require_once __DIR__ . '/nofa-mmdb.php'; $R[$kind] = new NofaMmdb($f); } catch (Throwable $e) { $R[$kind] = null; } } return $R[$kind]; }
+// Privacy (Armen 2026-12-25, option A): country/city come from the free DB-IP Lite database kept ON OUR SERVER (refreshed monthly by
+// geo_db_update from the 5-minute cron). The visitor's IP is never sent to another company. Data: IP Geolocation by DB-IP (CC BY 4.0).
 function geo_ip($db, $ip) { // country/city of a visitor's IP, cached 14 days by a hash (the IP itself is never stored)
   if ($ip === '' || preg_match('/^(127\.|10\.|192\.168\.|::1$)/', $ip)) { return ['cc' => '', 'c' => '', 'ci' => '', 'rg' => '']; }
   $hk = '__geo|' . substr(hash('sha256', 'nofa-geo|' . $ip), 0, 24); $r = kv_get($db, $hk);
-  if ($r) { $g = json_decode($r['v'], true); if (is_array($g) && ($g['t'] ?? 0) > time() - 14 * 86400 && (array_key_exists('dc', $g) || ($g['t'] ?? 0) > time() - 86400)) { return $g; } }
-  $g = ['cc' => '', 'c' => '', 'ci' => '', 'rg' => '', 't' => time()];
-  $get = function ($url) { if (!function_exists('curl_init')) { $c = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 3]])); return $c ?: ''; } $ch = curl_init($url); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_USERAGENT => 'NofA-site']); $c = curl_exec($ch); curl_close($ch); return is_string($c) ? $c : ''; };
-  $j = json_decode($get('https://ipwho.is/' . rawurlencode($ip) . '?fields=success,country,country_code,region,city,connection'), true);
-  if (is_array($j) && !empty($j['success'])) { $org = trim((string) ($j['connection']['org'] ?? '') . ' ' . (string) ($j['connection']['isp'] ?? '')); $g = ['cc' => (string) ($j['country_code'] ?? ''), 'c' => (string) ($j['country'] ?? ''), 'ci' => (string) ($j['city'] ?? ''), 'rg' => (string) ($j['region'] ?? ''), 'org' => mb_substr($org, 0, 80), 'dc' => (int) (bool) preg_match('/amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|m247|datacamp|leaseweb|choopa|vultr|contabo|scaleway|oracle|alibaba|tencent|hosting|server|cloud|data ?cent|colo|ionos|godaddy|hostinger|cdn77|quadranet|psychz|zenlayer|g-core|stark|clouvider|pulsant|iomart|ukfast|redstation|fasthosts/i', $org), 't' => time()]; }
-  else { $j = json_decode($get('https://ipapi.co/' . rawurlencode($ip) . '/json/'), true); if (is_array($j) && empty($j['error'])) { $g = ['cc' => (string) ($j['country_code'] ?? ''), 'c' => (string) ($j['country_name'] ?? ''), 'ci' => (string) ($j['city'] ?? ''), 'rg' => (string) ($j['region'] ?? ''), 't' => time()]; } }
+  if ($r) { $g = json_decode($r['v'], true); if (is_array($g) && ($g['t'] ?? 0) > time() - 14 * 86400 && !empty($g['loc'])) { return $g; } }
+  $city = geo_db('city'); if (!$city) { return ['cc' => '', 'c' => '', 'ci' => '', 'rg' => '']; } // database not downloaded yet: nothing, and nothing leaves the server
+  $g = ['cc' => '', 'c' => '', 'ci' => '', 'rg' => '', 'org' => '', 'dc' => 0, 'loc' => 1, 't' => time()];
+  try { $j = $city->get($ip); if (is_array($j)) { $g['cc'] = (string) ($j['country']['iso_code'] ?? ''); $g['c'] = (string) ($j['country']['names']['en'] ?? ''); $g['ci'] = (string) ($j['city']['names']['en'] ?? ''); $g['rg'] = (string) ($j['subdivisions'][0]['names']['en'] ?? ''); } } catch (Throwable $e) {}
+  $asn = geo_db('asn'); if ($asn) { try { $a = $asn->get($ip); $org = is_array($a) ? (string) ($a['autonomous_system_organization'] ?? '') : ''; $g['org'] = mb_substr($org, 0, 80);
+    $g['dc'] = (int) (bool) preg_match('/amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|m247|datacamp|leaseweb|choopa|vultr|contabo|scaleway|oracle|alibaba|tencent|hosting|server|cloud|data ?cent|colo|ionos|godaddy|hostinger|cdn77|quadranet|psychz|zenlayer|g-core|stark|clouvider|pulsant|iomart|ukfast|redstation|fasthosts/i', $org); } catch (Throwable $e) {} }
   kv_put($db, $hk, json_encode($g, JSON_UNESCAPED_UNICODE)); return $g;
+}
+// Monthly download of DB-IP Lite (city ~120 MB gz, ASN ~10 MB gz) into geo_dir(); tried at most every 6 h until it works, then once a month.
+function geo_db_update($db, $force = false) {
+  $st = json_decode((kv_get($db, '__geo_db') ?: ['v' => '{}'])['v'], true) ?: []; $dir = geo_dir(); $have = is_file($dir . '/dbip-city-lite.mmdb');
+  $fresh = $have && ($st['ok'] ?? 0) > time() - 32 * 86400; if (!$force && ($fresh || ($st['try'] ?? 0) > time() - 6 * 3600)) { return $st + ['skip' => 1]; }
+  $st['try'] = time(); kv_put($db, '__geo_db', json_encode($st)); @set_time_limit(900); @ignore_user_abort(true);
+  $res = []; $ok = true;
+  foreach (['asn', 'city'] as $k) { $done = false; foreach ([0, 1] as $back) { $m = (new DateTime('first day of this month'))->modify('-' . $back . ' month')->format('Y-m');
+      $url = 'https://download.db-ip.com/free/dbip-' . $k . '-lite-' . $m . '.mmdb.gz'; $gz = $dir . '/' . $k . '.gz.part'; $tmp = $dir . '/' . $k . '.mmdb.part';
+      $fh = @fopen($gz, 'wb'); if (!$fh) { break; } $ch = curl_init($url); curl_setopt_array($ch, [CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 600, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_FAILONERROR => true, CURLOPT_USERAGENT => 'nectarofarmenia.com geo update']);
+      $okc = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch); fclose($fh);
+      if (!$okc || $code !== 200) { @unlink($gz); $res[$k] = 'http ' . $code . ' ' . $m; continue; }
+      $in = @gzopen($gz, 'rb'); $out = @fopen($tmp, 'wb'); if (!$in || !$out) { $res[$k] = 'gz'; break; } while (!gzeof($in)) { fwrite($out, gzread($in, 1 << 20)); } gzclose($in); fclose($out); @unlink($gz);
+      try { require_once __DIR__ . '/nofa-mmdb.php'; $t = new NofaMmdb($tmp); $probe = $t->get('8.8.8.8'); if (!is_array($probe)) { throw new RuntimeException('probe'); } unset($t); } catch (Throwable $e) { @unlink($tmp); $res[$k] = 'bad file'; break; }
+      @rename($tmp, $dir . '/dbip-' . $k . '-lite.mmdb'); $res[$k] = 'ok ' . $m . ' ' . round(filesize($dir . '/dbip-' . $k . '-lite.mmdb') / 1048576) . ' MB'; $done = true; break; }
+    if (!$done) { $ok = false; } }
+  if ($ok) { $st['ok'] = time(); } $st['res'] = $res; kv_put($db, '__geo_db', json_encode($st)); return $st;
 }
 function sec_log($db, $type, $alertAt = 0) { // security events by day for the agent; push alert to the owner when a burst happens
   try { $tz = new DateTimeZone('America/Los_Angeles'); $d = (new DateTime('now', $tz))->format('Y-m-d'); $r = kv_get($db, '__sec'); $S = $r ? (json_decode($r['v'], true) ?: []) : [];
@@ -1608,7 +1631,8 @@ switch ($a) {
     $im = []; try { $im = inv_mail_tick($db); } catch (Throwable $e) {}
     try { strep_tick($db); } catch (Throwable $e) {}
     $ph0 = ['n' => 0]; try { $ph0 = pay_hold_tick($db); } catch (Throwable $e) {}
-    out(sms_tick($db) + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n']]);
+    $smr = sms_tick($db); $gd = null; try { $gd = geo_db_update($db); } catch (Throwable $e) {} // monthly local IP-location database (no visitor IP leaves the server)
+    out($smr + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n'], 'geodb' => isset($gd['skip']) ? 'ok' : ($gd['res'] ?? null)]);
   case 'sms_auto': // admin: turn automatic order SMS on/off, see the last messages
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
