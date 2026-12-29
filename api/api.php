@@ -714,7 +714,7 @@ function inv_email_for($ck, $C, $A) {
 }
 function inv_b64($o) { return rtrim(strtr(base64_encode(json_encode($o, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), '+/', '-_'), '='); }
 function inv_link($v, $pc) {
-  $pay = []; foreach (['zelle', 'zphone', 'acctName', 'bank', 'routing', 'acct', 'wireRouting', 'bankAddr'] as $k) { if (!empty($pc[$k])) { $pay[$k] = $pc[$k]; } }
+  $pay = []; foreach (['zelle', 'zphone', 'acctName'] as $k) { if (!empty($pc[$k])) { $pay[$k] = $pc[$k]; } } /* Armen 2026-12-29: bank routing/account numbers NEVER leave the server (Zelle only) */
   if (trim((string) ($pc['acct'] ?? '')) === '') { foreach (['bank', 'routing', 'wireRouting', 'bankAddr'] as $k) { unset($pay[$k]); } } // no account number yet → Zelle only
   $T = inv_tots($v); $paid = ($v['st'] ?? '') === 'paid';
   $o = ['no' => $v['no'] ?? '', 'd' => $v['d'] ?? '', 'du' => inv_due($v), 'tm' => (float) ($v['terms'] ?? 0), 'lg' => $v['lang'] ?? 'en', 'c' => $v['c'] ?? new stdClass(),
@@ -2041,7 +2041,7 @@ switch ($a) {
     foreach ($cks as $ck) { if (isset($cost['cprof'][$ck]['dep0'])) { $q = $cost['cprof'][$ck]; $cp[$ck] = ['dep0' => $q['dep0'], 'dep0d' => (string) ($q['dep0d'] ?? ''), 'dep0n' => (string) ($q['dep0n'] ?? ''), 'dep0m' => (string) ($q['dep0m'] ?? 'at')]; } }
     $LK = $isMem ? [] : links_get($db); $lk = []; foreach (array_keys($mine) as $mk) { foreach (($LK[$mk] ?? []) as $ok2) { $lk[$mk][] = $ok2; foreach ($A as $k3 => $r3) { if (is_array($r3) && strtolower((string) $k3) === $ok2) { $mine[$k3] = $r3; } } } }
     $pay = null; foreach ($mine as $key => $rec) { $isBiz = substr((string) $key, -4) === '|biz' || ($rec['type'] ?? '') === 'biz'; if ($isBiz && in_array($rec['status'] ?? '', ['approved', 'active'], true)) { $pay = true; break; } } // bank details: approved wholesale partners only
-    if ($pay) { $pc = json_decode((kv_get($db, 'noa-paycfg') ?: ['v' => '{}'])['v'], true) ?: []; $pay = []; foreach (['bank', 'acctName', 'routing', 'acct', 'wireRouting', 'bankAddr'] as $f) { if (trim((string) ($pc[$f] ?? '')) !== '') { $pay[$f] = (string) $pc[$f]; } } if (empty($pay['acct'])) { $pay = null; } }
+    if ($pay) { $pc = json_decode((kv_get($db, 'noa-paycfg') ?: ['v' => '{}'])['v'], true) ?: []; $pay = []; foreach (['bank', 'acctName', 'routing', 'acct', 'wireRouting', 'bankAddr'] as $f) { if (trim((string) ($pc[$f] ?? '')) !== '') { $pay[$f] = (string) $pc[$f]; } } $pay = null; /* Armen 2026-12-29: bank details are never shown to anyone */ }
     $RF = json_decode((kv_get($db, 'noa-refs') ?: ['v' => '[]'])['v'], true) ?: []; $want = []; foreach ($RF as $rr) { if (is_array($rr) && strtolower((string) ($rr['ref'] ?? '')) === $em && !empty($rr['email'])) { $want[strtolower($rr['email'])] = 1; } }
     $refPaid = []; if ($want) { $PW = json_decode((kv_get($db, '__paidweb') ?: ['v' => '{}'])['v'], true) ?: []; foreach (array_keys($PW) as $pno) { $pr2 = json_decode((kv_get($db, '__pay|' . $pno) ?: ['v' => '{}'])['v'], true) ?: []; $pe = strtolower((string) ($pr2['email'] ?? '')); if ($pe !== '' && isset($want[$pe])) { $refPaid[$pe] = 1; } }
       $OR = json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) ?: []; foreach ($OR as $oo) { if (!is_array($oo)) { continue; } $oe = strtolower((string) ($oo['email'] ?? '')); $stt = (string) ($oo['status'] ?? ''); if ($oe !== '' && isset($want[$oe]) && (!empty($oo['paid']) || in_array($stt, ['paid', 'delivered', 'done', 'completed'], true))) { $refPaid[$oe] = 1; } } }

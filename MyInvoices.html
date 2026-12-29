@@ -438,7 +438,7 @@ function docHTML(v,pc){var lg=v.lang==="hy"?"hy":"en";var L=TL[lg],X=TX[lg];var 
    +'<div class="gold"><span>'+X.tt+':</span><b>'+m(T.tot)+'</b></div>'
    +(T.pd&&v.st!=="paid"?'<div class="rows" style="padding-top:6px"><div><span>'+X.pd+'</span><span>−'+m(T.pd)+'</span></div><div style="font-weight:800"><span>'+X.bal+'</span><span>'+m(T.bal)+'</span></div></div>':'')
    +(v.dep&&v.st!=="paid"?'<div class="due"><b>'+(lg==="hy"?"Դեպոզիտ (consignment). Ապրանքը տրված է դեպոզիտով և վճարման ենթակա չէ, քանի դեռ գտնվում է խանութում։":"CONSIGNMENT — goods placed on deposit. Not payable while the goods remain in the store.")+'</b></div>':(v.st!=="paid"?'<div class="due">'+X.terms+': <b>'+termsL(v.terms,L)+'</b> · '+X.due+': <b>'+fdate(v.du||addDays(v.d,v.terms),lg)+'</b></div>':''))+'</div></div>';
-  if(v.st!=="paid"&&!v.dep&&(pc.routing||pc.acct||pc.wireRouting)){h+='<div class="pay"><b>'+X.pay+':</b> Zelle — '+esc(pc.zelle||CFG0.zelle)+(pc.routing||pc.acct?' · ACH — '+(pc.bank?esc(pc.bank)+', ':'')+'Routing '+esc(pc.routing)+', Acct '+esc(pc.acct):'')+(pc.wireRouting?' · Wire — Routing '+esc(pc.wireRouting):'')+' · '+esc(pc.acctName||CFG0.acctName)+'. '+L.memo+'</div>';}
+  if(v.st!=="paid"&&!v.dep){h+='<div class="pay"><b>'+X.pay+':</b> Zelle — '+esc(pc.zelle||CFG0.zelle)+' · '+esc(pc.acctName||CFG0.acctName)+'. '+L.memo+'</div>';}
   if(v.note){h+='<p class="nt"><b>'+L.note+':</b> '+esc(v.note)+'</p>';}
   h+='<div class="sg"><i></i><div class="sig"><div class="ini">'+INITIALS+'</div><div class="sl">'+X.sig+'</div></div><i></i></div><div class="thx">'+X.thx+'</div></div>';
   return h;}
@@ -610,7 +610,7 @@ function saveEd(to){var v=ED;if(!String(v.c.n||"").trim()){alert("Գրեք հա�
   saveDB();V.id=v.id;ED=null;V.tab=to==="view"?"view":"all";V.flash=to==="view"?"Հաշիվը պահվեց։ Հիմա կարող եք ուղարկել այն հաճախորդին։":"";render();window.scrollTo(0,0);}
 
 /* ---- invoice view & sending ---- */
-function linkOf(v){var pay={};["zelle","zphone","acctName","bank","routing","acct","wireRouting","bankAddr"].forEach(function(k){if(PC[k]){pay[k]=PC[k];}});var T=tots(v);
+function linkOf(v){var pay={};["zelle","zphone","acctName"].forEach(function(k){if(PC[k]){pay[k]=PC[k];}}); /* never bank numbers (Armen 2026-12-29) */var T=tots(v);
   var o={no:v.no,d:v.d,du:v.du,tm:+v.terms||0,lg:v.lang,c:v.c,l:v.lines.map(function(l){return [l.desc,l.u,l.u===0?l.pp:0,+l.q||0,+l.pr||0,l.un||""];}),ds:+v.disc||0,tx:+v.tax||0,sh:+v.ship||0,nt:v.note||"",st:v.st==="paid"?"paid":"open",dp:v.dep?1:0,pa:v.st==="paid"?((v.paid||{}).d||""):"",pm:T.pd,pc:pay};
   var base=location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"");return base+"Invoice.html#v="+b64e(o);}
 function msgText(v,short){var T=tots(v);var lk=linkOf(v);var hy=v.lang==="hy";var nm=v.c.t==="w"?(v.c.n||""):(v.c.n||"").split(" ")[0];
@@ -634,7 +634,7 @@ function viewInv(){var v=byId(V.id);if(!v){V.tab="all";return viewAll();}var T=t
   h+='<div class="card" style="margin:0"><h3>🕘 Պատմություն</h3><div class="log">'+(v.log||[]).slice().reverse().map(function(x){var d=new Date(x[0]);return '<span>'+d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+' '+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})+' — '+esc(x[1])+'</span>';}).join("")+'</div></div>';
   V.flash="";return h+'</div></div>';}
 function viewPay(){var h='<div class="card"><h2>⚙ Վճարման տվյալներ</h2><p class="sub">Սրանք տպվում են յուրաքանչյուր չվճարված հաշվի ներքևում («How to pay»)։ Դատարկ թողնված բաժինները չեն երևում։</p><div class="g2" style="margin-top:12px">'
-  +[["zelle","Zelle հեռախոս"],["acctName","Ստացողի անուն (Account name)"],["bank","Բանկի անուն"],["routing","ACH Routing №"],["acct","Հաշվեհամար (Account №)"],["wireRouting","Wire Routing №"],["bankAddr","Բանկի հասցե (Wire-ի համար)"]].map(function(f){return '<label class="f">'+f[1]+'<input class="t" data-k="pc.'+f[0]+'" value="'+esc(PC[f[0]]||"")+'"></label>';}).join("")+'</div><p class="mut" style="margin-top:10px">Պահվում է ինքնաշխատ։</p></div>';return h;}
+  +[["zelle","Zelle հեռախոս"],["acctName","Ստացողի անուն (Account name)"]].map(function(f){return '<label class="f">'+f[1]+'<input class="t" data-k="pc.'+f[0]+'" value="'+esc(PC[f[0]]||"")+'"></label>';}).join("")+'</div><p class="mut" style="margin-top:10px">Պահվում է ինքնաշխատ։</p></div>';return h;}
 
 /* ---- events ---- */
 document.addEventListener("click",function(e){var t=e.target;var b;

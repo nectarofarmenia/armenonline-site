@@ -79,8 +79,7 @@ function inv_pdf($v, $pc = []) {
   // payment details
   if (!$paid) {
     $pay = 'Zelle — ' . ($pc['zelle'] ?? '+1 (515) 588-5555');
-    if (!empty($pc['routing']) || !empty($pc['acct'])) { $pay .= ' · ACH — ' . (!empty($pc['bank']) ? $pc['bank'] . ', ' : '') . 'Routing ' . ($pc['routing'] ?? '') . (!empty($pc['acct']) ? ', Acct ' . $pc['acct'] : ''); }
-    if (!empty($pc['wireRouting'])) { $pay .= ' · Wire — Routing ' . $pc['wireRouting']; }
+    /* Armen 2026-12-29: no ACH/wire bank numbers on invoices — Zelle only */
     $pay .= ' · ' . ($pc['acctName'] ?? 'Nectar of Armenia Inc') . '. ' . $X['memo'];
     $p->SetXY($L, $y); $p->SetFillColor(251, 243, 225); $p->SetFont('DV', '', 9.5); $p->SetTextColor(...$INK); $p->MultiCell($W, 5.5, $X['pay'] . ': ' . $pay, 0, 'L', true); $y = $p->GetY() + 4;
   }
