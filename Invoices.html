@@ -541,7 +541,7 @@ function viewEdit(){if(!ED){newInv("");}var v=ED;var C=customers();var T=tots(v)
    +'<tr class="addr"><td></td><td colspan="4"><button type="button" class="addln" data-a="ladd">＋ Ավելացնել ապրանք</button></td></tr>'
    +new Array(Math.max(0,5-v.lines.length)+1).join('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>')+'</tbody></table>';
   d+='<div class="bot"><div class="ct"><div>'+ICO.ph+'<b>515-588-5555</b></div><div>'+ICO.web+'<b>nectarofarmenia.com</b></div><div>'+ICO.ml+'<b>billing@nectarofarmenia.com</b></div><div>'+ICO.cd+'<span><b>515-588-5555</b> '+X.zl+'</span></div></div>'
-   +'<div class="tt"><div class="rows" id="xrows">'+xrows(T,X,v)+'</div><div class="gold"><span>'+X.tt+':</span><b id="gtot">'+m(T.tot)+'</b></div><div class="due">'+X.terms+': <b>'+termsL(v.terms,TL[lg])+'</b> · '+X.due+': <b>'+fdate(addDays(v.d,v.terms),lg)+'</b></div></div></div>'
+   +'<div class="tt"><div class="rows" id="xrows">'+xrows(T,X,v)+'</div><div class="gold"><span>'+X.tt+':</span><b id="gtot">'+m(T.tot)+'</b></div></div></div>'
    +(v.note?'<p class="nt"><b>'+TL[lg].note+':</b> '+esc(v.note)+'</p>':'')
    +'<div class="sg"><i></i><div class="sig"><div class="ini">'+INITIALS+'</div><div class="sl">'+X.sig+'</div></div><i></i></div><div class="thx">'+X.thx+'</div></div>';
   // ----- side panel -----

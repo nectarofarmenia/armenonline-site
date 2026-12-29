@@ -74,7 +74,7 @@ function inv_pdf($v, $pc = []) {
   if ($T['ds'] || $T['sh'] || $T['tx'] || ($T['pd'] && !$paid)) { $tl($X['sub'], inv_money($T['sub'])); if ($T['ds']) { $tl($X['ds'], '−' . inv_money($T['ds'])); } if ($T['sh']) { $tl($X['sh'], inv_money($T['sh'])); } if ($T['tx']) { $tl($X['tx'] . ' ' . (float) $v['tax'] . '%', inv_money($T['tx'])); } $ty += 1; }
   $p->SetFillColor(...$GOLD); $p->Rect($tx, $ty, $tw, 10, 'F'); $p->SetXY($tx + 3, $ty); $p->SetFont('DV', 'B', 12); $p->SetTextColor(35, 30, 10); $p->Cell($tw * 0.5, 10, $X['tt'] . ':', 0, 0, 'L'); $p->Cell($tw * 0.5 - 6, 10, inv_money($T['tot']), 0, 0, 'R'); $ty += 12;
   if ($T['pd'] && !$paid) { $tl($X['pd'], '−' . inv_money($T['pd'])); $tl($X['bal'], inv_money($T['bal']), true); }
-  if (!$paid) { $tm = (int) ($v['terms'] ?? 0); $p->SetXY($tx, $ty + 1); $p->SetFont('DV', '', 9); $p->SetTextColor(...$MUT); $p->Cell($tw, 6, $X['terms'] . ': ' . ($tm ? ($hy ? $tm . $X['days'] : 'Net ' . $tm) : $X['onr']) . ' · ' . $X['due'] . ': ' . inv_fdate(inv_due($v), $lg), 0, 0, 'R'); $ty += 8; }
+  /* Armen 2026-12-29: no Terms/Due line on invoices */
   $y = max($cy, $ty) + 6;
   /* Armen 2026-12-29: no payment box on invoices at all */
   if (!empty($v['note'])) { $p->SetXY($L, $y); $p->SetFont('DV', '', 9.5); $p->MultiCell($W, 5.5, $X['note'] . ': ' . $v['note'], 0, 'L'); $y = $p->GetY() + 4; }
