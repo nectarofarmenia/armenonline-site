@@ -438,7 +438,7 @@ function docHTML(v,pc){var lg=v.lang==="hy"?"hy":"en";var L=TL[lg],X=TX[lg];var 
    +'<div class="gold"><span>'+X.tt+':</span><b>'+m(T.tot)+'</b></div>'
    +(T.pd&&v.st!=="paid"?'<div class="rows" style="padding-top:6px"><div><span>'+X.pd+'</span><span>−'+m(T.pd)+'</span></div><div style="font-weight:800"><span>'+X.bal+'</span><span>'+m(T.bal)+'</span></div></div>':'')
    +(v.dep&&v.st!=="paid"?'<div class="due"><b>'+(lg==="hy"?"Դեպոզիտ (consignment). Ապրանքը տրված է դեպոզիտով և վճարման ենթակա չէ, քանի դեռ գտնվում է խանութում։":"CONSIGNMENT — goods placed on deposit. Not payable while the goods remain in the store.")+'</b></div>':(v.st!=="paid"?'<div class="due">'+X.terms+': <b>'+termsL(v.terms,L)+'</b> · '+X.due+': <b>'+fdate(v.du||addDays(v.d,v.terms),lg)+'</b></div>':''))+'</div></div>';
-  if(v.st!=="paid"&&!v.dep){h+='<div class="pay"><b>'+X.pay+':</b> Zelle — '+esc(pc.zelle||CFG0.zelle)+' · '+esc(pc.acctName||CFG0.acctName)+'. '+L.memo+'</div>';}
+  /* Armen 2026-12-29: no payment box on invoices at all */
   if(v.note){h+='<p class="nt"><b>'+L.note+':</b> '+esc(v.note)+'</p>';}
   h+='<div class="sg"><i></i><div class="sig"><div class="ini">'+INITIALS+'</div><div class="sl">'+X.sig+'</div></div><i></i></div><div class="thx">'+X.thx+'</div></div>';
   return h;}

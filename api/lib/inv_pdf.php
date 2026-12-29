@@ -76,13 +76,7 @@ function inv_pdf($v, $pc = []) {
   if ($T['pd'] && !$paid) { $tl($X['pd'], '−' . inv_money($T['pd'])); $tl($X['bal'], inv_money($T['bal']), true); }
   if (!$paid) { $tm = (int) ($v['terms'] ?? 0); $p->SetXY($tx, $ty + 1); $p->SetFont('DV', '', 9); $p->SetTextColor(...$MUT); $p->Cell($tw, 6, $X['terms'] . ': ' . ($tm ? ($hy ? $tm . $X['days'] : 'Net ' . $tm) : $X['onr']) . ' · ' . $X['due'] . ': ' . inv_fdate(inv_due($v), $lg), 0, 0, 'R'); $ty += 8; }
   $y = max($cy, $ty) + 6;
-  // payment details
-  if (!$paid) {
-    $pay = 'Zelle — ' . ($pc['zelle'] ?? '+1 (515) 588-5555');
-    /* Armen 2026-12-29: no ACH/wire bank numbers on invoices — Zelle only */
-    $pay .= ' · ' . ($pc['acctName'] ?? 'Nectar of Armenia Inc') . '. ' . $X['memo'];
-    $p->SetXY($L, $y); $p->SetFillColor(251, 243, 225); $p->SetFont('DV', '', 9.5); $p->SetTextColor(...$INK); $p->MultiCell($W, 5.5, $X['pay'] . ': ' . $pay, 0, 'L', true); $y = $p->GetY() + 4;
-  }
+  /* Armen 2026-12-29: no payment box on invoices at all */
   if (!empty($v['note'])) { $p->SetXY($L, $y); $p->SetFont('DV', '', 9.5); $p->MultiCell($W, 5.5, $X['note'] . ': ' . $v['note'], 0, 'L'); $y = $p->GetY() + 4; }
   // signature + thanks
   if ($y > 240) { $p->AddPage(); $y = 30; }
