@@ -420,7 +420,7 @@ button.cn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:
       if (idx[k] == null) { if (x.imported) { return; } /* phone orders come only from the cost page */ var n = Object.assign({}, x); delete n.paid; delete n.chargedAt; delete n.deliveredAt; delete n.doneAt; delete n.roadAt; if (n.st !== 3) { n.st = 0; } idx[k] = L.length; L.push(n); return; }
       var o = L[idx[k]] || {}, lu = +(o.u || 0), iu = +(x.u || 0); if (iu <= lu) { return; } var p = {}, st0 = o.st || 0;
       if (x.ap === "cancelled" && o.ap !== "cancelled" && o.ap !== "rejected" && !o.paid && (st0 === 0 || st0 === 3)) { p.ap = "cancelled"; p.payDue = false; p.cancelledAt = x.cancelledAt || new Date().toISOString(); p.cancelledBy = String(x.cancelledBy || "store").slice(0, 80); }
-      else if (x.ap === "approved" && o.ap === "proposed") { p.ap = "approved"; p.date = o.pd || x.date; p.acceptedAt = x.acceptedAt || new Date().toISOString(); }
+      else if (x.ap === "approved" && o.ap === "proposed") { p.ap = "approved"; p.date = o.pd || x.date; if (o.pslot) { p.slot = o.pslot; } p.acceptedAt = x.acceptedAt || new Date().toISOString(); }
       else if (o.await && x.await === false) { p.await = false; p.st = 0; p.ap = "pending"; ["pm", "paidAt", "paidBy", "reqDate"].forEach(function (f) { if (x[f] != null) { p[f] = x[f]; } }); }
       if (!o.paid && o.ap !== "cancelled" && p.ap !== "cancelled" && x.payProc && !o.payProc && (x.pm === "Zelle" || x.pm === "ACH")) { p.payProc = true; p.pm = x.pm; if (x.zelleAt) { p.zelleAt = x.zelleAt; } if (x.zelleFrom != null) { p.zelleFrom = String(x.zelleFrom).slice(0, 120); } }
       if (Object.keys(p).length) { p.u = iu; L[idx[k]] = Object.assign({}, o, p); } }); return L; }
