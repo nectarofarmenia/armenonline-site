@@ -122,13 +122,15 @@ function pn_wso($db, $em, $v) {
   $L = is_string($v) ? json_decode($v, true) : $v; if (!is_array($L)) { return 0; } $who = pn_who($db, $em); $n = 0;
   $S = json_decode((kv_get($db, '__pnws|' . $em) ?: ['v' => '{}'])['v'], true) ?: []; $ch = false;
   foreach (array_slice($L, -60) as $o) { if (!is_array($o) || empty($o['no'])) { continue; } $no = (string) $o['no'];
-    $sig = (int) ($o['st'] ?? 0) . '|' . (!empty($o['paid']) ? 1 : 0) . '|' . (!empty($o['payProc']) ? 1 : 0) . '|' . (!empty($o['zelleAt']) ? 1 : 0);
+    $cx = (($o['ap'] ?? '') === 'cancelled') ? 1 : 0; /* a store cancel = ap «cancelled» (st 2 = delivered, not a cancel) */
+    $sig = (int) ($o['st'] ?? 0) . '|' . (!empty($o['paid']) ? 1 : 0) . '|' . (!empty($o['payProc']) ? 1 : 0) . '|' . (!empty($o['zelleAt']) ? 1 : 0) . '|' . $cx;
     if (($S[$no] ?? null) === $sig) { continue; } $was = $S[$no] ?? null; $S[$no] = $sig; $ch = true;
+    if ($was !== null && count(explode('|', (string) $was)) < 5) { continue; } /* old 4-part record: upgrade silently, no repeat notices */
     $d = strtotime((string) ($o['at'] ?? ($o['date'] ?? ''))) ?: 0; if ($was === null && ($d < time() - 3 * 86400 || !empty($o['imported']))) { continue; }
     [$lst, $cnt] = pn_items($o['items'] ?? [], (string) ($o['pack'] ?? '')); $amt = (float) ($o['amt'] ?? 0); $A = $amt > 0 ? ' · $' . number_format($amt, 2) : '';
     $day = (string) ($o['reqDate'] ?? ''); $day = $day !== '' ? ' · առաքում ' . date('m/d', strtotime($day) ?: time()) : '';
     if ($was === null) { push_admin($db, '🏪 ' . $who, 'Նոր պատվեր ' . $no . $A . ' · ' . $cnt . ($lst !== '' ? ' — ' . $lst : '') . $day, 'Admin.dc.html#ws'); owner_order_mail($db, 'Նոր մեծածախ պատվեր · ' . $who, $no . $A . ' · ' . $cnt . ($lst !== '' ? ' — ' . $lst : '') . $day); $n++; }
-    elseif ((int) ($o['st'] ?? 0) === 2 && strpos((string) $was, '2|') !== 0) { push_admin($db, '❌ ' . $who, 'Չեղարկեց պատվերը ' . $no . $A, 'Admin.dc.html#ws'); $n++; }
+    elseif ($cx && (explode('|', (string) $was)[4] ?? '0') !== '1') { push_admin($db, '❌ ' . $who, 'Չեղարկեց պատվերը ' . $no . $A, 'Admin.dc.html#ws'); $n++; }
     elseif (!empty($o['payProc']) && empty($o['zelleAt']) && (explode('|', (string) $was)[2] ?? '0') !== '1') { /* Zelle has its own ⚡ notice from zelle_sent */ push_admin($db, '⏳ ' . $who, 'Վճարումը մշակվում է (ACH) · ' . $no . $A, 'Admin.dc.html#ws'); $n++; }
   }
   if ($ch) { if (count($S) > 300) { $S = array_slice($S, -300, null, true); } kv_put($db, '__pnws|' . $em, json_encode($S)); }
