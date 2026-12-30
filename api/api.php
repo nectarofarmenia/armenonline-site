@@ -1540,6 +1540,7 @@ switch ($a) {
   case 'backups': // admin: earlier versions of a key (newest first) — restore by saving one back with a=put
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $bk = (string) ($_GET['k'] ?? ''); $bid = (int) ($_GET['id'] ?? 0);
+    if ($bk === 'diag_ref') { /* admin: which orders took / gave back goods (refs starting with p=) */ $p0 = (string) ($_GET['p'] ?? ''); $D1 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; out(['ok' => true, 'refs' => $p0 === '' ? [] : array_intersect_key($D1, array_flip(array_filter(array_keys($D1), function ($x) use ($p0) { return strpos($x, $p0) !== false; })))]); }
     if ($bk === 'diag_inv') { $D1 = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: []; out(['ok' => true, 'refs' => array_intersect_key($D1, array_flip(array_filter(array_keys($D1), function ($x) { return strpos($x, 'inv') === 0; }))), 'mig1' => (bool) kv_get($db, '__mig_rstinv1'), 'mig2' => (bool) kv_get($db, '__mig_rstinv2')]); }
     if ($bid) { $s = $db->prepare('SELECT id, k, v, t FROM nofa_backup WHERE id = ?'); $s->execute([$bid]); out(['ok' => true, 'row' => $s->fetch(PDO::FETCH_ASSOC) ?: null]); }
     $s = $db->prepare('SELECT id, k, t, LENGTH(v) AS n FROM nofa_backup WHERE (? = \'\' OR k = ?) ORDER BY id DESC LIMIT 200'); $s->execute([$bk, $bk]); out(['ok' => true, 'rows' => $s->fetchAll(PDO::FETCH_ASSOC)]);
