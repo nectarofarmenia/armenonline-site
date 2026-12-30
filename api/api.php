@@ -237,6 +237,23 @@ function stock_out($db, $ref, $items, $force = false) {
 // phone orders saved on the cost page → take their goods out (server side, so no page has to stay open)
 // A store's phone orders (cost sheet calls, type "w") become its order history on the partner page (Recent orders,
 // Reorder, spending). Idempotent: one order no per call (NofA-T-xxxxxx); calls added later are added on the next run.
+/* Armen 2026-12-30: a registered retail customer sees the orders we took by phone for them in «My orders» (read only).
+   Match: the phone order's email, or the same phone number. Items use the site product numbers [site index, quantity, piece?]. */
+function phone_orders_for($db, $em, $phone) {
+  $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []);
+  $SI = ['gata' => 0, 'khash' => 1, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10];
+  $p10 = substr(preg_replace('/\D/', '', (string) $phone), -10); $em = strtolower(trim((string) $em)); $out = [];
+  foreach ((array) ($C['calls'] ?? []) as $cl) { if (!is_array($cl) || ($cl['type'] ?? 'r') === 'w') { continue; }
+    $ce = strtolower(trim((string) ($cl['email'] ?? ''))); $cp = substr(preg_replace('/\D/', '', (string) ($cl['phone'] ?? '')), -10);
+    if (!(($em !== '' && $ce === $em) || (strlen($p10) === 10 && $cp === $p10))) { continue; }
+    $it = []; $tot = 0.0;
+    foreach ((array) ($cl['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; if (!is_array($p)) { continue; } $id = (string) ($p['id'] ?? ''); $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; }
+      $pc = (int) ($l[1] ?? 0) === 1; $pr = isset($l[3]) && $l[3] !== null && $l[3] !== '' ? (float) $l[3] : (float) (($p['pr'] ?? [])[$pc ? 1 : 0] ?? 0); $tot += $q * $pr;
+      if (isset($SI[$id])) { $it[] = [$SI[$id], $q, $pc ? 1 : 0]; } }
+    $day = (string) (!empty($cl['ddate']) ? $cl['ddate'] : ($cl['date'] ?? '')); if ($day === '' || !$it) { continue; }
+    $out[] = ['no' => 'NofA-T-' . substr((string) ($cl['id'] ?? ''), -5), 'day' => $day . 'T12:00:00', 'items' => $it, 'total' => '$' . number_format($tot, 2, '.', ''), 'phone' => 1, 'pk' => !empty($cl['pk']) ? 1 : 0, 'paid' => !empty($cl['paid']) ? 1 : 0]; }
+  return $out;
+}
 function ws_hist_import($db, $em, $names, &$rec = null) {
   $nrm = function ($x) { return preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $x)); }; $W = [];
   foreach ((array) $names as $nm) { $w = $nrm($nm); if ($w !== '') { $W[$w] = 1; } } if (!$W || $em === '') { return 0; }
@@ -2092,6 +2109,7 @@ switch ($a) {
       $OR = json_decode((kv_get($db, 'noa-orders') ?: ['v' => '[]'])['v'], true) ?: []; foreach ($OR as $oo) { if (!is_array($oo)) { continue; } $oe = strtolower((string) ($oo['email'] ?? '')); $stt = (string) ($oo['status'] ?? ''); if ($oe !== '' && isset($want[$oe]) && (!empty($oo['paid']) || in_array($stt, ['paid', 'delivered', 'done', 'completed'], true))) { $refPaid[$oe] = 1; } } }
     $isBizMe = false; foreach (array_keys($mine) as $mk0) { if (substr((string) $mk0, -4) === '|biz') { $isBizMe = true; } }
     $depLim = (float) ($cost['depDef'] ?? 0) > 0 ? (float) $cost['depDef'] : 500; foreach ($cks as $ck) { if ((float) ($cost['cprof'][$ck]['depLim'] ?? 0) > 0) { $depLim = (float) $cost['cprof'][$ck]['depLim']; break; } } // deposit limit: this store's, else the general rule ($500)
-    out(['ok' => true, 'depLim' => $isBizMe ? $depLim : null, 'refPaid' => array_keys($refPaid), 'accounts' => $mine, 'links' => $lk, 'keys' => $keys, 'inv' => $list, 'cprof' => $cp, 'pay' => $pay, 'team' => $isBizMe ? team_client($db, $em, $isMem) : [], 'member' => $isMem ? $mine[array_key_first($mine)]['mem'] : null]);
+    $ph = []; try { foreach ($mine as $mk => $mr) { if (substr((string) $mk, -7) === '|retail' || ($mr['type'] ?? '') === 'retail') { $ph = phone_orders_for($db, (string) ($mr['email'] ?? $em), (string) ($mr['phone'] ?? '')); break; } } } catch (Throwable $e) {}
+    out(['ok' => true, 'ph' => $ph, 'depLim' => $isBizMe ? $depLim : null, 'refPaid' => array_keys($refPaid), 'accounts' => $mine, 'links' => $lk, 'keys' => $keys, 'inv' => $list, 'cprof' => $cp, 'pay' => $pay, 'team' => $isBizMe ? team_client($db, $em, $isMem) : [], 'member' => $isMem ? $mine[array_key_first($mine)]['mem'] : null]);
 }
 out(['ok' => false, 'err' => 'unknown'], 400);
