@@ -674,8 +674,9 @@ function sms_tick($db, $force = false) {
   foreach ($PW as $no => $pw) { if ((int) ($pw['t'] ?? 0) < $since || strpos((string) $no, 'WSO:') === 0) { continue; } $p = json_decode((kv_get($db, '__pay|' . $no) ?: ['v' => '{}'])['v'], true) ?: []; $ph = sms_e164($p['phone'] ?? ''); if ($ph === '' || empty($OP[$ph]['on'])) { continue; }
     $O[(string) $no] = ['no' => (string) $no, 'ph' => $ph, 'l' => ($OP[$ph]['l'] ?? 'en') === 'hy' ? 'hy' : 'en', 'day' => (string) ($p['day'] ?? ''), 'pk' => ($p['fm'] ?? 'del') !== 'del']; }
   $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: [];
-  foreach ((array) ($C['calls'] ?? []) as $cl) { if (!is_array($cl) || empty($cl['sms']) || !empty($cl['past']) || !empty($cl['book']) || (float) ($cl['id'] ?? 0) < $since) { continue; } $ph = sms_e164($cl['phone'] ?? ''); if ($ph === '') { continue; }
-    $id = 'NofA-T-' . substr((string) $cl['id'], -5); $O[$id] = ['no' => $id, 'ph' => $ph, 'l' => ($cl['smsl'] ?? 'hy') === 'en' ? 'en' : 'hy', 'day' => (string) ($cl['ddate'] ?? ''), 'pk' => false, 'cid' => (string) $cl['id'], 'paid' => !empty($cl['paid']), 'amt' => 0]; }
+  foreach ((array) ($C['calls'] ?? []) as $cl) { if (!is_array($cl) || empty($cl['sms']) || (!empty($cl['past']) && empty($cl['dn'])) || !empty($cl['book']) || (float) ($cl['id'] ?? 0) < $since) { continue; } $ph = sms_e164($cl['phone'] ?? ''); if ($ph === '') { continue; }
+    /* Armen 2026-12-29: phone order = delivery, pickup (pk) or already delivered at entry (dn); approximate time (slot) goes into the confirmation */
+    $id = 'NofA-T-' . substr((string) $cl['id'], -5); $O[$id] = ['no' => $id, 'ph' => $ph, 'l' => ($cl['smsl'] ?? 'hy') === 'en' ? 'en' : 'hy', 'day' => (string) ($cl['ddate'] ?? ''), 'slot' => (string) ($cl['slot'] ?? ''), 'pk' => !empty($cl['pk']), 'dn' => !empty($cl['dn']), 'cid' => (string) $cl['id'], 'paid' => !empty($cl['paid']), 'amt' => 0]; }
   // phone orders: paid when the admin ticks "paid" or its invoice is marked paid (Zelle checked by the admin, cash/Zelle taken by the driver)
   $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: [];
   foreach ((array) ($IV['list'] ?? []) as $v) { if (!is_array($v) || ($v['st'] ?? '') !== 'paid') { continue; } foreach ((array) ($v['ord'] ?? []) as $oid) { foreach ($O as $k0 => $o0) { if (($o0['cid'] ?? '') !== '' && (string) $oid === $o0['cid']) { $O[$k0]['paid'] = true; $O[$k0]['amt'] = (float) (($v['paid'] ?? [])['amt'] ?? 0); } } } }
@@ -687,9 +688,10 @@ function sms_tick($db, $force = false) {
   $send = function ($id, $k, $txt, $ph) use ($db, $c, &$SENT, &$sent, &$errs) { if (!empty($SENT[$id . '|' . $k])) { return; } $e = null; $ok = sms_one($c, $ph, $txt, $e); $SENT[$id . '|' . $k] = ['t' => now_ms(), 'ok' => $ok]; if ($ok) { $sent[] = $id . '|' . $k; } else { $errs[] = $id . '|' . $k . ': ' . $e; }
     $L = json_decode((kv_get($db, '__sms_log') ?: ['v' => '[]'])['v'], true) ?: []; $L[] = [gmdate('c'), $id, $k, $ok, $ok ? '' : $e, (string) ($GLOBALS['__sms_id'] ?? '')]; kv_put($db, '__sms_log', json_encode(array_slice($L, -100), JSON_UNESCAPED_UNICODE)); };
   foreach ($O as $id => $o) { $l = $o['l']; $r = $TK[$id] ?? null; $st = (string) ($r['status'] ?? ''); $dd = (string) ($r['ddate'] ?? '') ?: $o['day'];
-    if (empty($SENT[$id . '|c'])) { $send($id, 'c', sms_tpl($o['pk'] ? 'cp' : 'c', $l, ['no' => $o['no'], 'd' => sms_day($dd, $l)]), $o['ph']); continue; }
+    if (!empty($o['dn'])) { if (empty($SENT[$id . '|d'])) { $SENT[$id . '|c'] = ['t' => now_ms(), 'skip' => 1]; $send($id, 'd', sms_tpl('d', $l, ['no' => $o['no']]), $o['ph']); continue; } }
+    if (empty($SENT[$id . '|c'])) { $send($id, 'c', sms_tpl($o['pk'] ? 'cp' : 'c', $l, ['no' => $o['no'], 'd' => sms_day($dd, $l) . (($o['slot'] ?? '') !== '' ? ', ' . $o['slot'] : '')]), $o['ph']); continue; }
     if (!empty($o['paid']) && empty($SENT[$id . '|p'])) { $am = $o['amt'] > 0 ? ($l === 'hy' ? ', $' : ', $') . number_format($o['amt'], 2) : ''; $send($id, 'p', sms_tpl('p', $l, ['no' => $o['no'], 'amt' => $l === 'hy' ? $am : ($am !== '' ? ' (' . substr($am, 2) . ')' : '')]), $o['ph']); }
-    if ($o['pk'] || $st === 'failed') { continue; }
+    if ($o['pk'] || !empty($o['dn']) || $st === 'failed') { continue; }
     if ($st === 'delivered') { $dt = strtotime((string) ($r['done_at'] ?? '')); if (!$dt || $dt > time() - 6 * 3600) { $send($id, 'd', sms_tpl('d', $l, ['no' => $o['no']]), $o['ph']); } else { $SENT[$id . '|d'] = ['t' => now_ms(), 'skip' => 1]; } continue; }
     // the driver tapped this customer's address in Chef Apri → «on the way» text with the tracking link (Armen 2026-12-16)
     if (isset($ONW[$id]) && $st === 'assigned' && empty($SENT[$id . '|w'])) { $lk = preg_match('/^[a-f0-9]{20}$/', (string) ($r['tok'] ?? '')) ? $base . '/Track.html?t=' . $r['tok'] : ''; if (empty($SENT[$id . '|t'])) { $SENT[$id . '|t'] = ['t' => now_ms(), 'skip' => 1]; } $send($id, 'w', sms_tpl('w', $l, ['link' => $lk]), $o['ph']); continue; }
@@ -699,6 +701,45 @@ function sms_tick($db, $force = false) {
   }
   $cut = now_ms() - 60 * 86400000; foreach ($SENT as $k => $v) { if ((int) ($v['t'] ?? 0) < $cut) { unset($SENT[$k]); } }
   kv_put($db, '__sms_sent', json_encode($SENT)); return ['ok' => true, 'orders' => count($O), 'sent' => $sent, 'err' => $errs];
+}
+/* Armen 2026-12-29: phone orders email the customer by themselves — confirmation (delivery or pickup, day and approximate time)
+   when the order is saved, «thank you» when it is delivered / picked up (or at once when it was entered as already delivered).
+   The linked invoice goes along as a PDF for retail customers (stores get theirs from inv_mail_tick). */
+function call_mail_tick($db, $max = 4) {
+  $m = mail_cfg($db); if (empty($m['user'])) { return ['skip' => 'no_mail']; }
+  $r0 = kv_get($db, '__callmail'); $S = $r0 ? (json_decode($r0['v'], true) ?: []) : null;
+  if ($S === null) { $S = ['since' => now_ms() - 3600000, 's' => []]; kv_put($db, '__callmail', json_encode($S)); }
+  $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: [];
+  $IV = json_decode((kv_get($db, 'noa-inv2') ?: ['v' => '{}'])['v'], true) ?: [];
+  $pc = array_merge(['zelle' => '+1 (515) 588-5555', 'zphone' => '(515) 588-5555', 'acctName' => 'Nectar of Armenia Inc'], json_decode((kv_get($db, 'noa-paycfg') ?: ['v' => '{}'])['v'], true) ?: []);
+  $PN = []; foreach ((array) ($C['prod'] ?? []) as $i => $p) { $PN[$i] = is_array($p) ? (string) ($p['name'] ?? '') : ''; }
+  $n = 0; $ch = false; $sent = [];
+  foreach ((array) ($C['calls'] ?? []) as $cl) {
+    if (!is_array($cl) || !empty($cl['book']) || (float) ($cl['id'] ?? 0) < (float) $S['since']) { continue; }
+    $to = strtolower(trim((string) ($cl['email'] ?? ''))); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { continue; }
+    if (!empty($cl['past']) && empty($cl['dn']) && empty($S['s'][(string) $cl['id'] . '|c'])) { /* entered as an old (history) order: never mailed */ if (empty($S['s'][(string) $cl['id'] . '|x'])) { $S['s'][(string) $cl['id'] . '|x'] = 1; $ch = true; } continue; }
+    $cid = (string) $cl['id']; $no = 'NofA-T-' . substr($cid, -5); $hy = ($cl['smsl'] ?? 'hy') !== 'en';
+    $done = !empty($cl['dn']) || !empty($cl['past']); $k = $done ? 'd' : 'c';
+    if (!empty($S['s'][$cid . '|' . $k]) || !empty($S['s'][$cid . '|x'])) { continue; }
+    if ($done && empty($cl['dn']) && empty($S['s'][$cid . '|c'])) { $S['s'][$cid . '|x'] = 1; $ch = true; continue; } // became «past» without our confirmation (an old order): skip
+    if ($n >= $max) { break; } $n++;
+    $inv = null; foreach ((array) ($IV['list'] ?? []) as $v) { if (is_array($v) && in_array($cid, array_map('strval', (array) ($v['ord'] ?? [])), true) && ($v['st'] ?? '') !== 'void') { $inv = $v; } }
+    $rows = ''; foreach ((array) ($cl['lines'] ?? []) as $l) { $nm = $PN[(int) ($l[0] ?? 0)] ?? ''; if ($nm === '') { continue; } $rows .= '<li>' . mail_esc($nm) . ' × ' . (0 + ($l[2] ?? 0)) . ((int) ($l[1] ?? 0) === 1 ? ($hy ? ' հատ' : ' pcs') : ($hy ? ' տուփ' : ' pk')) . '</li>'; }
+    $day = (string) ($cl['ddate'] ?? ''); $t = strtotime($day); $dl = $t ? ($hy ? date('d.m.Y', $t) : date('D, M j', $t)) : ''; $sl = (string) ($cl['slot'] ?? '');
+    $nm0 = trim((string) ($cl['name'] ?? '')); $hi = $hy ? 'Բարև Ձեզ' . ($nm0 !== '' ? ', ' . mail_esc($nm0) : '') . '։' : 'Hello' . ($nm0 !== '' ? ' ' . mail_esc($nm0) : '') . ',';
+    if ($k === 'c' && !empty($cl['pk'])) { $title = $hy ? 'Պատվերը ընդունված է ✓' : 'Order confirmed ✓'; $what = $hy ? 'Ձեր <b>' . $no . '</b> պատվերը պատրաստ կլինի վերցնելու՝ <b>' . $dl . '</b>' . ($sl !== '' ? ', մոտավորապես <b>' . $sl . '</b>' : '') . '։<br>Հասցե՝ 6222 San Fernando Rd, Glendale, CA 91201։' : 'Your order <b>' . $no . '</b> will be ready for pickup on <b>' . $dl . '</b>' . ($sl !== '' ? ', approx. <b>' . $sl . '</b>' : '') . '.<br>Address: 6222 San Fernando Rd, Glendale, CA 91201.'; }
+    elseif ($k === 'c') { $title = $hy ? 'Պատվերը ընդունված է ✓' : 'Order confirmed ✓'; $what = $hy ? 'Ձեր <b>' . $no . '</b> պատվերը կառաքենք՝ <b>' . $dl . '</b>' . ($sl !== '' ? ', մոտավորապես <b>' . $sl . '</b>' : '') . '։' : 'We will deliver your order <b>' . $no . '</b> on <b>' . $dl . '</b>' . ($sl !== '' ? ', approx. <b>' . $sl . '</b>' : '') . '.'; }
+    else { $title = $hy ? 'Շնորհակալություն ✓' : 'Thank you ✓'; $what = $hy ? 'Ձեր <b>' . $no . '</b> պատվերը ' . (!empty($cl['pk']) ? 'հանձնված է' : 'առաքված է') . '։ Շնորհակալություն, բարի ախորժակ։' : 'Your order <b>' . $no . '</b> has been ' . (!empty($cl['pk']) ? 'picked up' : 'delivered') . '. Thank you, enjoy!'; }
+    $att = []; $btn = '';
+    if ($inv) { require_once __DIR__ . '/lib/inv_pdf.php'; try { $T = inv_tots($inv); $what .= '<br>' . ($hy ? 'Ընդամենը՝ ' : 'Total: ') . '<b>' . inv_money($T['tot']) . '</b>' . (($inv['st'] ?? '') === 'paid' ? ($hy ? ' · վճարված' : ' · paid') : ''); $lk = inv_link($inv, $pc);
+        $btn = '<p style="margin:18px 0 6px"><a href="' . mail_esc($lk) . '" style="display:inline-block;background:#1D5545;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:12px">' . ($hy ? 'Դիտել հաշիվը' : 'View the invoice') . '</a></p>';
+        if (($cl['type'] ?? 'r') !== 'w') { $att[] = ['name' => 'Invoice-' . preg_replace('/[^A-Za-z0-9-]+/', '', (string) ($inv['no'] ?? $no)) . '.pdf', 'type' => 'application/pdf', 'data' => inv_pdf($inv, $pc)]; } } catch (Throwable $ex) {} }
+    $inner = '<p style="margin:0 0 12px">' . $hi . '</p><p style="margin:0 0 12px">' . $what . '</p>' . ($rows !== '' ? '<ul style="margin:0 0 12px;padding-left:20px">' . $rows . '</ul>' : '') . $btn . '<p style="margin:12px 0 0;color:#5E6A63">' . ($hy ? 'Հարցերի դեպքում՝ (515) 588-5555' : 'Questions? Call (515) 588-5555') . '</p>';
+    $e = null; $ok = smtp_send($m, $to, ($k === 'c' ? ($hy ? 'Պատվեր ' : 'Order ') . $no . ($hy ? ' · ընդունված է' : ' confirmed') : ($hy ? 'Շնորհակալություն · ' : 'Thank you · ') . $no) . ' — Nectar of Armenia', mail_tpl($title, $inner, $hy ? 'hy' : 'en'), $e, $att);
+    $S['s'][$cid . '|' . $k] = ['t' => now_ms(), 'ok' => $ok] + ($ok ? [] : ['err' => mb_substr((string) $e, 0, 160)]); if ($k === 'd' && !empty($cl['dn'])) { $S['s'][$cid . '|c'] = ['skip' => 1]; } $ch = true; if ($ok) { $sent[] = $no . '|' . $k; }
+  }
+  if ($ch) { $cut = now_ms() - 90 * 86400000; kv_put($db, '__callmail', json_encode($S, JSON_UNESCAPED_UNICODE)); }
+  return ['n' => $n, 'sent' => $sent];
 }
 // ---- Wholesale invoices: each new invoice goes by email as a PDF to the customer's invoice email ----
 // The invoice email is set by the customer (Partner account → Settings, account.invEmail) or by the admin
@@ -1629,10 +1670,11 @@ switch ($a) {
   case 'sms_tick': // public & idempotent: send any order SMS that is due (Hostinger cron calls this every 5 minutes); rate limited to once a minute
     $nt = ['n' => 0]; try { $nt = notify_tick($db); } catch (Throwable $e) {}
     $im = []; try { $im = inv_mail_tick($db); } catch (Throwable $e) {}
+    $cm = []; try { $cm = call_mail_tick($db); } catch (Throwable $e) {}
     try { strep_tick($db); } catch (Throwable $e) {}
     $ph0 = ['n' => 0]; try { $ph0 = pay_hold_tick($db); } catch (Throwable $e) {}
     $smr = sms_tick($db); $gd = null; try { $gd = geo_db_update($db); } catch (Throwable $e) {} // monthly local IP-location database (no visitor IP leaves the server)
-    out($smr + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'payhold' => $ph0['n'], 'geodb' => isset($gd['skip']) ? (is_file(geo_dir() . '/dbip-city-lite.mmdb') ? 'ready' : 'waiting ' . json_encode($gd['res'] ?? null)) : ($gd['res'] ?? null)]);
+    out($smr + ['ok' => true, 'notified' => $nt['n'], 'invmail' => $im, 'callmail' => $cm, 'payhold' => $ph0['n'], 'geodb' => isset($gd['skip']) ? (is_file(geo_dir() . '/dbip-city-lite.mmdb') ? 'ready' : 'waiting ' . json_encode($gd['res'] ?? null)) : ($gd['res'] ?? null)]);
   case 'sms_auto': // admin: turn automatic order SMS on/off, see the last messages
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $A = json_decode((kv_get($db, '__sms_auto') ?: ['v' => '{"on":true}'])['v'], true) ?: []; if (isset($b['on'])) { $A['on'] = !empty($b['on']); kv_put($db, '__sms_auto', json_encode($A)); }
