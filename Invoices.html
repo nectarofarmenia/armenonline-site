@@ -353,6 +353,8 @@ html.solo .vgrid{display:flex;flex-direction:column-reverse;gap:12px}html.solo .
 .sact2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sdet>summary{cursor:pointer;list-style:none;font-weight:800;color:#1D5545;font-size:15px;padding:2px 0}.sdet>summary::-webkit-details-marker{display:none}.sdet>summary::after{content:" ▾"}.sdet[open]>summary::after{content:" ▴"}
 @media (max-width:700px){html body .vgrid>*{min-width:0;max-width:100%}html body .vgrid>.side{grid-template-columns:minmax(0,1fr)!important;width:auto!important}}
+@media (min-width:600px) and (max-width:860px){html body .vgrid>.side{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:start}html body .vgrid>.side>.sh{grid-column:1/-1}}
+.seg button{min-height:38px;padding:8px 8px;font-size:14px}.side .sact .btn.g{min-height:46px;font-size:15px}.side .sset{gap:10px}
 </style>
 </head><body><div id="app"></div>
 <script>
