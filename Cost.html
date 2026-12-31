@@ -1423,9 +1423,10 @@ function invEnsureRecent(){var td=today(),n=0;(S.calls||[]).forEach(function(c){
 var STK_SLOT={gata:0,khash:1,khinkali:4,pelmeni:5,blinchik:6,kufta:7,kiev:8,chcut:9,beefcut:10};
 function stkItems(c,sg){var it=[];(c.lines||[]).forEach(function(l){var p=S.prod[+l[0]];if(!p||STK_SLOT[p.id]==null)return;var q=num(l[2])*sg;if(!q)return;it.push(+l[1]===1?[STK_SLOT[p.id],0,q]:[STK_SLOT[p.id],q,0]);});return it;}
 function stkSend(ref,it){if(!it.length)return Promise.resolve(null);return fetch("api/api.php?a=stock_out",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:ref,items:it})}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok&&Array.isArray(j.stock)&&Array.isArray(j.pcs)){try{localStorage.setItem("noa-stock",JSON.stringify(j.stock));localStorage.setItem("noa-stock-pcs",JSON.stringify(j.pcs));}catch(e){}}return j;}).catch(function(){return null;});}
-function stkOut(c){if(!c||c.past||c.book||!c.id)return;stkSend("call:"+c.id,stkItems(c,1));}
-function stkBack(c){if(!c||c.past||c.book||!c.id)return;stkSend("del:"+c.id,stkItems(c,-1));}
-setTimeout(function(){try{var td=today();(S.calls||[]).forEach(function(c){if(c&&!c.past&&!c.book&&String(c.date||"")>=td)stkOut(c);});}catch(e){}},9000);
+function stkReal(c){return !!(c&&c.id&&!c.book&&(!c.past||(c.dn&&+c.id>=1798720000000)));} /* 2026-12-31: «✓ Արդեն առաքված» today (dn) is a real sale → takes stock; old-date history does not */
+function stkOut(c){if(!stkReal(c))return;stkSend("call:"+c.id,stkItems(c,1));}
+function stkBack(c){if(!stkReal(c))return;stkSend("del:"+c.id,stkItems(c,-1));}
+setTimeout(function(){try{var td=today();(S.calls||[]).forEach(function(c){if(stkReal(c)&&String(c.date||"")>=td)stkOut(c);});}catch(e){}},9000);
 </script>
 <script id="nofa-cac">(function(){
 function J(k,d){try{return JSON.parse(localStorage.getItem(k)||"")||d}catch(e){return d}}

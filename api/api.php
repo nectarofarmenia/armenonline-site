@@ -373,7 +373,7 @@ function stock_from_calls($db) {
   $C = json_decode((kv_get($db, 'noa-cost-v2') ?: ['v' => '{}'])['v'], true) ?: []; $PR = (array) ($C['prod'] ?? []);
   $D = json_decode((kv_get($db, '__stock_done') ?: ['v' => '{}'])['v'], true) ?: [];
   $SL = ['gata' => 0, 'khash' => 1, 'khinkali' => 4, 'pelmeni' => 5, 'blinchik' => 6, 'kufta' => 7, 'kiev' => 8, 'chcut' => 9, 'beefcut' => 10]; $n = 0;
-  foreach ((array) ($C['calls'] ?? []) as $c) { if (!is_array($c)) { continue; } $id = (string) ($c['id'] ?? ''); if ($id === '' || (float) $id < 1795248000000 || !empty($c['past']) || !empty($c['book'])) { continue; }
+  foreach ((array) ($C['calls'] ?? []) as $c) { if (!is_array($c)) { continue; } $id = (string) ($c['id'] ?? ''); if ($id === '' || (float) $id < 1795248000000 || (!empty($c['past']) && !(!empty($c['dn']) && (float) $id >= 1798720000000)) || !empty($c['book'])) { continue; } // past = history, except «already delivered today» (dn) saved from 2026-12-31 on: a real sale
     if (isset($D['call:' . $id])) { continue; } $it = []; $bad = 0; $unk = [];
     foreach ((array) ($c['lines'] ?? []) as $l) { $p = $PR[(int) ($l[0] ?? -1)] ?? null; $pid = is_array($p) ? (string) ($p['id'] ?? '') : ''; if (!isset($SL[$pid])) { continue; } $q = (float) ($l[2] ?? 0); if ($q <= 0) { continue; } $x = stock_item($SL[$pid], $q, su_call($l[1] ?? null)); if ($x === null) { $bad = 1; $unk[] = ['i' => $SL[$pid], 'need' => $q, 'have' => 0, 't' => (string) ($p['name'] ?? $pid) . '՝ ' . $q . ', միավորը նշված չէ (տուփ թե հատ)։']; } elseif ($x) { $it[] = $x; } }
     if ($bad) { stock_hold($db, 'call:' . $id, $it, $unk, true); continue; }
@@ -1537,6 +1537,7 @@ switch ($a) {
   case 'put': // admin: save keys
     if (!$isAdmin) { out(['ok' => false, 'err' => 'auth'], 401); }
     $b = body(); $done = []; $merged = [];
+    $stk0 = []; foreach (['noa-stock', 'noa-stock-pcs'] as $sk) { $stk0[$sk] = json_decode((kv_get($db, $sk) ?: ['v' => 'null'])['v'], true); } // 2026-12-31: hand edits of the warehouse go into the stock log too (a change of 32 khinkali boxes left no trace)
     foreach (($b['items'] ?? []) as $it) {
       $k = (string) ($it['k'] ?? ''); if (!preg_match($SHARED, $k)) { continue; }
       $v = $it['v'] ?? null;
@@ -1544,6 +1545,9 @@ switch ($a) {
       if ($v === null) { if ($k === 'noa-inv2') { continue; } kv_hist($db, $k, ''); $db->prepare('DELETE FROM nofa_kv WHERE k = ?')->execute([$k]); $done[$k] = now_ms(); }
       else { $v0 = (string) $v; if ($k === 'noa-inv2') { $v = inv_keep($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } kv_hist($db, $k, (string) $v); if ($k === 'noa-accounts') { $v = acc_merge($db, $v0); if ($v !== $v0) { $merged[$k] = $v; } } elseif ($k === 'noa-adm-seen') { $o = kv_get($db, $k); $A = json_decode($o ? $o['v'] : '{}', true); $B = json_decode($v0, true); $M = (is_array($A) ? $A : []); foreach ((is_array($B) ? $B : []) as $q => $x) { $M[$q] = $x; } if (count($M) > 4000) { $M = array_slice($M, -4000, null, true); } $v = json_encode($M ?: new stdClass(), JSON_UNESCAPED_UNICODE); if ($v !== $v0) { $merged[$k] = $v; } } /* admin read marks: union of all devices (Armen 2026-12-21) */ elseif (strpos($k, 'noa-ws-orders|') === 0) { $v = ws_put_keep($db, $k, $v0); if ($v !== $v0) { $merged[$k] = $v; } } $done[$k] = kv_put($db, $k, (string) $v); }
     }
+    if (isset($done['noa-stock']) || isset($done['noa-stock-pcs'])) { try { $dl = []; $n1 = []; foreach (['noa-stock', 'noa-stock-pcs'] as $sk) { $n1[$sk] = json_decode((kv_get($db, $sk) ?: ['v' => 'null'])['v'], true); }
+      for ($i = 0; $i < 11; $i++) { $dp = 0; $dq = 0; foreach (['noa-stock' => 0, 'noa-stock-pcs' => 1] as $sk => $c) { if (!isset($done[$sk]) || !is_array($n1[$sk])) { continue; } $d = round((float) ($n1[$sk][$i] ?? 0) - (is_array($stk0[$sk]) ? (float) ($stk0[$sk][$i] ?? 0) : 0), 2); if ($c) { $dq = $d; } else { $dp = $d; } } if ($dp || $dq) { $dl[] = [$i, $dp, $dq]; } }
+      if ($dl) { stock_log($db, 'adm:edit (+ = added)', $dl); } } catch (Throwable $e) {} }
     if (isset($done['noa-cost-v2'])) { try { stock_from_calls($db); } catch (Throwable $e) {} }
     if (isset($done['noa-inv2'])) { try { stock_from_invoices($db); } catch (Throwable $e) {} }
     foreach (array_keys($done) as $dk) { if (strpos((string) $dk, 'noa-ws-orders|') === 0) { try { ws_inv_ensure($db); } catch (Throwable $e) {} break; } }
