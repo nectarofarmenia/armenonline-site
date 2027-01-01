@@ -1458,5 +1458,9 @@ document.addEventListener("focusout",function(e){if(isName(e.target))setTimeout(
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".cac-i");if(b){pick(+b.getAttribute("data-ci"));}});
 document.addEventListener("keydown",function(e){if(!box||!isName(e.target)||!items.length)return;if(e.key==="ArrowDown"){sel=(sel+1)%items.length;mark();e.preventDefault();}else if(e.key==="ArrowUp"){sel=(sel-1+items.length)%items.length;mark();e.preventDefault();}else if(e.key==="Enter"&&sel>=0){e.preventDefault();pick(sel);}else if(e.key==="Escape"){close();}},true);
 })();</script>
+<script>/* Armen 2027-01-01: number fields — a "0" must be easy to replace: select it on focus, drop leading zeros while typing */
+(function(){function num(t){return t&&t.tagName==="INPUT"&&(t.type==="number"||t.getAttribute("inputmode")==="numeric"||t.getAttribute("inputmode")==="decimal");}
+document.addEventListener("focusin",function(e){var t=e.target;if(!num(t))return;setTimeout(function(){try{t.select();}catch(_){}} ,0);},true);
+document.addEventListener("input",function(e){var t=e.target;if(!num(t))return;var v=String(t.value||"");if(/^-?0\d/.test(v)){var n=v.replace(/^(-?)0+(?=\d)/,"$1");try{t.value=n;}catch(_){}}},true);})();</script>
 </body>
 </html>

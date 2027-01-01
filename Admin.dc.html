@@ -3064,5 +3064,9 @@ load();new MutationObserver(function(){card()}).observe(document.documentElement
 </script>
 <script src="nav-order.js?v=dec18a" defer></script>
 <script src="dep-limit.js?v=dec20b" defer></script>
-<style id="adm-arrows">/* Armen 2026-12-21: admin needs ‹ › (history back / forward) on phones and tablets too */.pgx button[aria-label="Back"],.pgx button[aria-label="Forward"]{display:none !important}/* 2026-12-23: moved into the top bar */</style></body>
+<style id="adm-arrows">/* Armen 2026-12-21: admin needs ‹ › (history back / forward) on phones and tablets too */.pgx button[aria-label="Back"],.pgx button[aria-label="Forward"]{display:none !important}/* 2026-12-23: moved into the top bar */</style><script>/* Armen 2027-01-01: number fields — a "0" must be easy to replace: select it on focus, drop leading zeros while typing */
+(function(){function num(t){return t&&t.tagName==="INPUT"&&(t.type==="number"||t.getAttribute("inputmode")==="numeric"||t.getAttribute("inputmode")==="decimal");}
+document.addEventListener("focusin",function(e){var t=e.target;if(!num(t))return;setTimeout(function(){try{t.select();}catch(_){}} ,0);},true);
+document.addEventListener("input",function(e){var t=e.target;if(!num(t))return;var v=String(t.value||"");if(/^-?0\d/.test(v)){var n=v.replace(/^(-?)0+(?=\d)/,"$1");try{t.value=n;}catch(_){}}},true);})();</script>
+</body>
 </html>

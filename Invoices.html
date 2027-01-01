@@ -830,4 +830,8 @@ button:active:not(:disabled),a.btn:active{filter:brightness(.93)}
   window.addEventListener("popstate", anim); last = tab();
 })();
 </script>
+<script>/* Armen 2027-01-01: number fields — a "0" must be easy to replace: select it on focus, drop leading zeros while typing */
+(function(){function num(t){return t&&t.tagName==="INPUT"&&(t.type==="number"||t.getAttribute("inputmode")==="numeric"||t.getAttribute("inputmode")==="decimal");}
+document.addEventListener("focusin",function(e){var t=e.target;if(!num(t))return;setTimeout(function(){try{t.select();}catch(_){}} ,0);},true);
+document.addEventListener("input",function(e){var t=e.target;if(!num(t))return;var v=String(t.value||"");if(/^-?0\d/.test(v)){var n=v.replace(/^(-?)0+(?=\d)/,"$1");try{t.value=n;}catch(_){}}},true);})();</script>
 </body></html>
